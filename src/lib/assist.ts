@@ -79,15 +79,20 @@ const explanationSchema = Schema.object({
   },
 })
 
-const squash = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase()
+const squash = (s: string) => s.replace(/[’‘`]/g, "'").replace(/\s+/g, ' ').trim().toLowerCase()
 
 /**
  * Checks a quote returned by the cloud against the letter, on this device.
  * A quote that is not literally in the letter is flagged rather than trusted.
  */
 export function quoteIsInLetter(quote: string, redactedLetter: string): boolean {
-  const q = squash(quote).replace(/^["'“”]+|["'“”.…]+$/g, '')
-  return q.length >= 8 && squash(redactedLetter).includes(q)
+  const letter = squash(redactedLetter)
+  // A quote the model shortened with "…" counts only if every remaining piece is in the letter.
+  const pieces = squash(quote)
+    .split(/…|\.{3}/)
+    .map((p) => p.replace(/^["'“”«» ]+|["'“”«».,;: ]+$/g, ''))
+    .filter(Boolean)
+  return pieces.length > 0 && pieces.join('').length >= 8 && pieces.every((p) => letter.includes(p))
 }
 
 function assertSafe(outgoing: string, entities: Entity[]) {
@@ -126,6 +131,10 @@ Write simply, for someone unfamiliar with this country's bureaucracy. Answer in 
   unusual payment methods (gift cards, crypto, wire to a person), threats of arrest, requests for passwords or
   PINs, or links that do not match the sender. Use "check_carefully" when something is odd but not conclusive.
   Give short reasons. You only see the text, so say when the sender should be verified through an official channel.
+- If the verdict is "possible_scam": say so in the first sentence of the summary, do not present the sender as a
+  real authority, do not list paying or sending codes as a step, and make the steps about not paying, not sharing
+  anything, and checking with the real authority through contact details the reader finds independently.
+  Give no isoDate for the scammer's deadlines.
 Explain only. Do not give legal advice.
 
 LETTER:
@@ -177,6 +186,10 @@ export async function draftReply(
     `Write a short, polite, formally correct reply to the official letter below.
 What the reader wants to say (they may have written it in ${language}): ${intent || 'acknowledge the letter and confirm they will respond in time'}.
 - "letter": the reply in ${letterLanguage || 'the language of the letter'}, using the conventions of official correspondence there.
+  Layout: the reader's own name and address first (the person the original letter was addressed to), then the
+  office's name and address, then today's date (${new Date().toISOString().slice(0, 10)}, in the local date format), the reference numbers, a subject line,
+  the salutation, the body, the closing and the reader's name. Address a named caseworker by title and surname
+  only. Ask for nothing the reader did not say; invent no facts, dates or reasons beyond what they wrote.
 - "meaning": a faithful translation of that reply into ${language}.
 Keep placeholders such as [NAME_1] exactly as written in both. Return JSON: {"letter":"...","meaning":"..."}.
 

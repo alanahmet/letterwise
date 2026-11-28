@@ -344,7 +344,7 @@ export default function App() {
                     {explanation.deadlines.map((d, i) => (
                       <li key={i}>
                         <strong>{show(d.when)}</strong> {show(d.what)}
-                        {deadlineIcs(d.isoDate, '', '') && (
+                        {explanation.genuine?.verdict !== 'possible_scam' && deadlineIcs(d.isoDate, '', '') && (
                           <button type="button" className="ghost small" onClick={() => downloadIcs(d.isoDate, show(d.what), show(explanation.summary))}>
                             Add to calendar
                           </button>
