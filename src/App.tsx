@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import './App.css'
 import { configured, policyReady } from './lib/firebase'
 import { deviceStatus, onRoutes, type DeviceStatus, type RouteEvent, type Source } from './lib/routing'
@@ -64,6 +64,55 @@ const TYPE_LABEL: Record<Entity['type'], string> = {
 }
 const STEPS = ['Your letter', 'Check', 'Understand']
 
+const GUIDE: Array<{ title: string; text: string; where: Source }> = [
+  { title: 'Paste your letter', text: 'In any language. A photo works too once the private model is on this device.', where: 'on_device' },
+  { title: 'Your details are hidden here', text: 'Names, addresses and numbers are swapped for placeholders on this device. You see exactly what will be sent and can change it.', where: 'on_device' },
+  { title: 'Get it explained in your language', text: 'Only the hidden version goes to the cloud. You get the deadlines, the next steps, a scam check and a reply you can send.', where: 'in_cloud' },
+]
+const GUIDE_SEEN = 'letterwise-guide-seen'
+const guideSeen = () => {
+  try {
+    return localStorage.getItem(GUIDE_SEEN) === '1'
+  } catch {
+    return true
+  }
+}
+
+/** A short "how it works" pop-up: shown on the first visit and from the header button. */
+function Guide({ onClose }: { onClose: () => void }) {
+  const done = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    done.current?.focus()
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+  return (
+    <div className="overlay" onClick={onClose}>
+      <div className="guide" role="dialog" aria-modal="true" aria-labelledby="guide-title" onClick={(e) => e.stopPropagation()}>
+        <h2 id="guide-title">How Letterwise works</h2>
+        <p className="lead">Understand an official letter without handing your personal details to an AI service.</p>
+        <ol>
+          {GUIDE.map((g, i) => (
+            <li key={g.title}>
+              <span className="n">{i + 1}</span>
+              <div>
+                <strong>{g.title}</strong> <Badge source={g.where} />
+                <p>{g.text}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+        <p className="hint">New here? Close this and click one of the sample letters to try it without a real document.</p>
+        <div className="bar end">
+          <span className="hint">Letterwise explains letters. It is not legal advice.</span>
+          <button type="button" className="primary" ref={done} onClick={onClose}>Got it</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export default function App() {
   const [device, setDevice] = useState<DeviceStatus>('unavailable')
   const [progress, setProgress] = useState<number | null>(null)
@@ -87,6 +136,15 @@ export default function App() {
   const fileRef = useRef<HTMLInputElement>(null)
   const [online, setOnline] = useState(() => navigator.onLine)
   const [view, setView] = useState(1)
+  const [guide, setGuide] = useState(() => !guideSeen())
+  const closeGuide = useCallback(() => {
+    setGuide(false)
+    try {
+      localStorage.setItem(GUIDE_SEEN, '1')
+    } catch {
+      // Storage can be blocked; the guide then simply shows again next time.
+    }
+  }, [])
 
   useEffect(() => {
     const update = () => setOnline(navigator.onLine)
@@ -205,6 +263,7 @@ export default function App() {
           <p>Official letters, explained in your language. Your personal details stay on this device.</p>
         </div>
         <div className="pills">
+          <button type="button" className="pill help" onClick={() => setGuide(true)}>How it works</button>
           <span className={`pill ${canUseDevice ? 'ok' : ''}`} title={modeHelp}>{modeLabel}</span>
           <span className={`pill net ${online ? 'ok' : 'offline'}`}>{online ? 'Online' : 'Offline'}</span>
         </div>
@@ -477,6 +536,8 @@ export default function App() {
           </ul>
         )}
       </section>
+
+      {guide && <Guide onClose={closeGuide} />}
 
       <footer>
         Letterwise explains letters. It does not fill in or submit forms for you and it is not legal advice. For decisions
