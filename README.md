@@ -73,7 +73,7 @@ Code: [`src/lib/redact.ts`](src/lib/redact.ts), [`src/lib/assist.ts`](src/lib/as
 
 ### Other Firebase products
 
-- **App Check** — required by AI Logic; reCAPTCHA v3 in production, debug provider locally.
+- **App Check** — required by AI Logic; reCAPTCHA Enterprise in production, debug provider locally.
 - **Remote Config** — the routing policy (`cloud_model`, `local_chunk_chars`,
   `cloud_enabled` kill switch) can change without a deploy.
 - **Authentication** — anonymous sign-in, so nobody needs an account.
@@ -109,7 +109,7 @@ npm run build
 npx firebase deploy --only hosting,firestore:rules
 ```
 
-Set `VITE_APPCHECK_SITE_KEY` to a reCAPTCHA v3 site key registered in App Check before building for production.
+Set `VITE_APPCHECK_SITE_KEY` to a reCAPTCHA Enterprise (Google Cloud Fraud Defense) site key registered in App Check before building for production.
 
 ## Submission material
 

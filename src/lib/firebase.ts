@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app'
-import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check'
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check'
 import { getAI, GoogleAIBackend } from 'firebase/ai'
 import { getAuth, signInAnonymously } from 'firebase/auth'
 import { getFirestore, type Firestore } from 'firebase/firestore'
@@ -35,7 +35,7 @@ if (configured) {
   const siteKey = env.VITE_APPCHECK_SITE_KEY || (env.DEV ? 'debug-provider-only' : '')
   if (siteKey) {
     initializeAppCheck(app, {
-      provider: new ReCaptchaV3Provider(siteKey),
+      provider: new ReCaptchaEnterpriseProvider(siteKey),
       isTokenAutoRefreshEnabled: true,
     })
   } else {

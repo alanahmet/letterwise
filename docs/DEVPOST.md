@@ -61,7 +61,7 @@ A final gate blocks any cloud request that still contains a value the user chose
 
 Other Firebase products:
 
-- **App Check** protects the AI Logic endpoint (reCAPTCHA v3 in production, debug provider locally).
+- **App Check** protects the AI Logic endpoint (reCAPTCHA Enterprise in production, debug provider locally).
 - **Remote Config** holds the routing policy: the cloud model name, the on-device chunk size and a cloud kill switch,
   all changeable without a deploy.
 - **Anonymous Authentication** so nobody needs an account.
