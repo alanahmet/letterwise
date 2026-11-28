@@ -1,0 +1,44 @@
+:root {
+  --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+  --sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --mono: ui-monospace, 'Cascadia Code', Consolas, monospace;
+
+  --bg: #f6f4ef;
+  --card: #fffdf9;
+  --ink: #1d2327;
+  --muted: #5d676e;
+  --line: #ddd8cc;
+  --accent: #0f6b5c;
+  --device: #0b6152;
+  --device-bg: #d9efe8;
+  --cloud: #7a4a06;
+  --cloud-bg: #fbe9c8;
+  --danger: #a3261b;
+  --danger-bg: #fbe1dd;
+
+  font-family: var(--sans);
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--bg);
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14181a;
+    --card: #1c2225;
+    --ink: #e9ebe8;
+    --muted: #9aa5a8;
+    --line: #313a3e;
+    --accent: #1f8f7b;
+    --device: #7fd8c3;
+    --device-bg: #143a33;
+    --cloud: #f0c276;
+    --cloud-bg: #3d2d10;
+    --danger: #ff9d91;
+    --danger-bg: #44201c;
+  }
+}
+
+body { margin: 0; background: var(--bg); }
+* { box-sizing: border-box; }

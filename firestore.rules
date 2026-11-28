@@ -1,0 +1,13 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Routing log: each visitor can only write and read their own entries.
+    // Entries hold task name, mode, source, size and timing. Never letter content.
+    match /users/{uid}/routes/{routeId} {
+      allow read: if request.auth != null && request.auth.uid == uid;
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['task', 'mode', 'source', 'ms', 'chars', 'at'])
+        && request.resource.data.source in ['on_device', 'in_cloud'];
+    }
+  }
+}
