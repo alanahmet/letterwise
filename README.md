@@ -2,6 +2,8 @@
 
 **Official letters in a language you are still learning, explained in yours. Your name, address and numbers never leave your device.**
 
+**Live demo:** https://letterwise-85931.web.app (Chrome on desktop for the on-device steps)
+
 Built for [#BuildHybridAI 2026](https://firebasehybridaihackathon.devpost.com/) (Web / Chrome) with the
 **Firebase AI Logic hybrid inference SDK**.
 
