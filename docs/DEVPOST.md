@@ -123,7 +123,7 @@ Authentication, Cloud Firestore, Firebase Hosting, React, TypeScript, Vite.
 
 1. Open the live demo in Chrome on desktop (139 or later). For the on-device steps, enable
    `chrome://flags/#prompt-api-for-gemini-nano-multimodal-input` and restart Chrome.
-2. Choose "German: Jobcenter" under "Try a sample letter", pick a language under "Explain in", then press
+2. Click the "German: Jobcenter" sample link, pick a language under "Explain it in", then press
    "Hide my details". If the model is not downloaded yet, the app asks first; "Continue without it" runs the rules only.
 3. Review the outgoing text, then press "Send and explain".
 4. Try "Add to calendar" on a deadline and "Draft a reply".
