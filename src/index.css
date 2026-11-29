@@ -1,23 +1,33 @@
+/*
+ * Paper, ink and one highlighter.
+ * A black marker bar means "on this device"; a highlighter stroke means "online".
+ */
 :root {
-  --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
-  --sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, 'Cascadia Code', Consolas, monospace;
+  --sans: 'Archivo', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --mono: 'Courier Prime', ui-monospace, 'Cascadia Code', Consolas, 'Courier New', monospace;
 
-  --bg: #f6f4ef;
-  --card: #fffdf9;
-  --ink: #1d2327;
-  --muted: #5d676e;
-  --line: #ddd8cc;
-  --accent: #0f6b5c;
-  --device: #0b6152;
-  --device-bg: #d9efe8;
-  --cloud: #7a4a06;
-  --cloud-bg: #fbe9c8;
-  --danger: #a3261b;
+  --bg: #f7f6f3;
+  --card: #ffffff;
+  --ink: #141414;
+  --muted: #6b6a64;
+  --line: #141414;
+  --soft: #dddbd3;
+  --accent: #141414;
+  --on-accent: #f3f2ee;
+  /* The marker bar */
+  --device: #f3f2ee;
+  --device-bg: #141414;
+  /* The highlighter */
+  --cloud: #141414;
+  --cloud-bg: #ffe234;
+  --danger: #b3261e;
   --danger-bg: #fbe1dd;
+  --on-danger: #ffffff;
 
   font-family: var(--sans);
-  line-height: 1.5;
+  font-size: 17px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
   color: var(--ink);
   background: var(--bg);
   color-scheme: light dark;
@@ -25,18 +35,21 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #14181a;
-    --card: #1c2225;
-    --ink: #e9ebe8;
-    --muted: #9aa5a8;
-    --line: #313a3e;
-    --accent: #1f8f7b;
-    --device: #7fd8c3;
-    --device-bg: #143a33;
-    --cloud: #f0c276;
-    --cloud-bg: #3d2d10;
+    --bg: #141414;
+    --card: #1c1c1a;
+    --ink: #f3f2ee;
+    --muted: #b9b8b0;
+    --line: #f3f2ee;
+    --soft: #3a3a36;
+    --accent: #f3f2ee;
+    --on-accent: #141414;
+    --device: #141414;
+    --device-bg: #f3f2ee;
+    --cloud: #141414;
+    --cloud-bg: #ffe234;
     --danger: #ff9d91;
     --danger-bg: #44201c;
+    --on-danger: #141414;
   }
 }
 
