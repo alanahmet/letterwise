@@ -25,8 +25,46 @@ function downloadIcs(isoDate: string, title: string, details: string) {
 }
 
 function Badge({ source }: { source: Source | 'rules' }) {
-  const label = source === 'on_device' ? 'On this device' : source === 'in_cloud' ? 'Cloud' : 'Rules only'
+  const label = source === 'on_device' ? 'On this device' : source === 'in_cloud' ? 'Online' : 'Basic check'
   return <span className={`badge ${source}`}>{label}</span>
+}
+
+// The activity list speaks to the reader: what happened and where, never internal task or mode names.
+const STEP_LABEL: Record<string, string> = {
+  'Read photo': 'Read your photo',
+  'Find personal data': 'Found your personal details',
+  'Quick gist': 'Wrote a short summary',
+  'Explain letter': 'Explained your letter',
+  'Draft reply': 'Drafted your reply',
+}
+// Every cloud request sends only the hidden version (assist.ts blocks it otherwise).
+const WHERE_LABEL: Record<Source, string> = {
+  on_device: 'Stayed on this device',
+  in_cloud: 'Sent online, with your details hidden',
+}
+
+function duration(ms: number) {
+  const s = Math.round(ms / 1000)
+  if (s < 1) return 'Less than a second'
+  if (s < 60) return `${s} second${s === 1 ? '' : 's'}`
+  const m = Math.floor(s / 60)
+  const rest = s % 60
+  return `${m} minute${m === 1 ? '' : 's'}${rest ? ` ${rest} second${rest === 1 ? '' : 's'}` : ''}`
+}
+
+/** Oldest first. A long letter is checked in parts; back-to-back parts of one step show as one row. */
+function activity(routes: RouteEvent[]) {
+  const rows: Array<{ key: string; task: string; source: Source; ms: number; end: number }> = []
+  for (const r of [...routes].reverse()) {
+    const last = rows.at(-1)
+    if (last && last.task === r.task && last.source === r.source && r.at - r.ms - last.end < 2000) {
+      last.ms += r.ms
+      last.end = r.at
+    } else {
+      rows.push({ key: `${r.at}-${r.task}`, task: r.task, source: r.source, ms: r.ms, end: r.at })
+    }
+  }
+  return rows
 }
 
 /** Renders text with [PLACEHOLDER_1] tokens highlighted. */
@@ -67,7 +105,7 @@ const STEPS = ['Your letter', 'Check', 'Understand']
 const GUIDE: Array<{ title: string; text: string; where: Source }> = [
   { title: 'Paste your letter', text: 'In any language. A photo works too once the private model is on this device.', where: 'on_device' },
   { title: 'Your details are hidden here', text: 'Names, addresses and numbers are swapped for placeholders on this device. You see exactly what will be sent and can change it.', where: 'on_device' },
-  { title: 'Get it explained in your language', text: 'Only the hidden version goes to the cloud. You get the deadlines, the next steps, a scam check and a reply you can send.', where: 'in_cloud' },
+  { title: 'Get it explained in your language', text: 'Only the hidden version is sent online. You get the deadlines, the next steps, a scam check and a reply you can send.', where: 'in_cloud' },
 ]
 const GUIDE_SEEN = 'letterwise-guide-seen'
 const guideSeen = () => {
@@ -225,9 +263,9 @@ export default function App() {
     })
 
   const onExplain = () =>
-    guard('Asking the cloud model…', async () => {
+    guard('Explaining your letter…', async () => {
       if (!navigator.onLine) {
-        throw new Error('You are offline. Hiding your details works without a connection; the explanation needs one. Your letter is still here.')
+        throw new Error('There is no internet connection. Hiding your details works without one, but explaining the letter needs it. Your letter is still here.')
       }
       setExplanation(await explain(outgoing, entities!, language))
       setView(3)
@@ -247,13 +285,13 @@ export default function App() {
 
   const reached = explanation ? 3 : entities ? 2 : 1
   const hiddenCount = entities?.filter((e) => e.enabled).length ?? 0
-  const modeLabel = device === 'available' ? 'Private model ready' : canUseDevice ? 'Private model available' : 'Rules-only mode'
+  const modeLabel = device === 'available' ? 'Private model ready' : canUseDevice ? 'Private model available' : 'Basic check only'
   const modeHelp =
     device === 'available'
-      ? 'The built-in Chrome model is on this device and finds your personal details locally.'
+      ? 'The AI built into Chrome is on this device and finds your personal details without sending them anywhere.'
       : canUseDevice
-        ? 'The built-in Chrome model can be downloaded on first use.'
-        : 'No built-in model in this browser: pattern rules and your own review protect your details.'
+        ? 'The AI built into Chrome can be downloaded the first time you use it.'
+        : 'This browser has no built-in AI. A basic check and your own review keep your details hidden.'
 
   return (
     <div className="page">
@@ -265,7 +303,7 @@ export default function App() {
         <div className="pills">
           <button type="button" className="pill help" onClick={() => setGuide(true)}>How it works</button>
           <span className={`pill ${canUseDevice ? 'ok' : ''}`} title={modeHelp}>{modeLabel}</span>
-          <span className={`pill net ${online ? 'ok' : 'offline'}`}>{online ? 'Online' : 'Offline'}</span>
+          <span className={`pill net ${online ? 'ok' : 'offline'}`}>{online ? 'Connected' : 'No internet'}</span>
         </div>
       </header>
 
@@ -285,7 +323,7 @@ export default function App() {
       </nav>
 
       {!configured && (
-        <p className="notice">No Firebase project is connected, so the cloud step is off. Hiding details still works.</p>
+        <p className="notice">Explaining letters is not available right now. You can still hide your details.</p>
       )}
       {error && <p className="error" role="alert">{error}</p>}
 
@@ -318,7 +356,7 @@ export default function App() {
                 type="button"
                 className="ghost"
                 disabled={device !== 'available' || !!busy}
-                title={device === 'available' ? 'The photo is read by the model on this device.' : 'A photo cannot be redacted first, so it is only read by the on-device model once that is downloaded.'}
+                title={device === 'available' ? 'The photo is read on this device and is not sent anywhere.' : 'Details in a photo cannot be hidden before sending, so photos are only read on this device. This needs the private model to be downloaded first.'}
                 onClick={() => fileRef.current?.click()}
               >
                 Scan a photo
@@ -333,7 +371,7 @@ export default function App() {
                 <strong>Download the private model first?</strong>
                 <p>
                   Finding names and addresses on this device uses the AI model built into Chrome: a one-time download of
-                  roughly 4 GB, stored by Chrome. Without it, pattern rules still hide numbers, emails and addresses.
+                  roughly 4 GB, stored by Chrome. Without it, a basic check still hides numbers, emails and addresses.
                 </p>
                 <div className="bar">
                   <button type="button" className="ghost" onClick={() => onHide(false)}>Continue without it</button>
@@ -348,8 +386,8 @@ export default function App() {
           <section className="card">
             <h2>Check what will be sent <Badge source={detectedBy} /></h2>
             <p className="lead">
-              {hiddenCount} personal detail{hiddenCount === 1 ? '' : 's'} hidden. Nothing has left this device yet; this is
-              exactly what the cloud model will read.
+              {hiddenCount} personal detail{hiddenCount === 1 ? '' : 's'} hidden. Nothing has left this device yet. This is
+              exactly what will be sent online to explain your letter.
             </p>
             {gistText && <p className="gist"><Badge source="on_device" /> {gistText}</p>}
             <pre className="sheet"><Marked text={outgoing} /></pre>
@@ -375,7 +413,7 @@ export default function App() {
             )}
             {detectedBy === 'rules' && (
               <p className="hint">
-                Only pattern rules ran, so an employer or a name in running text can be missed. Add anything else below.
+                Only the basic check ran, so it can miss things like an employer or a name inside a sentence. Add anything else below.
               </p>
             )}
             <form
@@ -515,25 +553,26 @@ export default function App() {
 
         {busy && (
           <p className="busy" role="status">
-            <span className="spin" aria-hidden="true" /> {busy} {progress !== null && progress < 1 && `Downloading model ${Math.round(progress * 100)}%`}
+            <span className="spin" aria-hidden="true" /> {busy} {progress !== null && progress < 1 && `Downloading the private model: ${Math.round(progress * 100)}%`}
           </p>
         )}
       </main>
 
-      <section className="trail" aria-label="Where each step ran">
-        <h3>Where each step ran <small>sizes and timings only, never content</small></h3>
+      <section className="trail" aria-labelledby="trail-title">
+        <h3 id="trail-title">What happened to your letter</h3>
+        <p className="trail-note">Where each step happened. The words of your letter are never recorded here.</p>
         {routes.length === 0 ? (
-          <p className="empty">Nothing has run yet.</p>
+          <p className="empty">Your letter has not been sent anywhere yet.</p>
         ) : (
-          <ul>
-            {routes.map((r) => (
-              <li key={r.at + r.task}>
-                <strong>{r.task}</strong>
-                <Badge source={r.source} />
-                <small>{r.mode} · {r.chars.toLocaleString()} chars · {(r.ms / 1000).toFixed(1)}s</small>
+          <ol>
+            {activity(routes).map((s) => (
+              <li key={s.key}>
+                <span className="what">{STEP_LABEL[s.task] ?? s.task}</span>
+                <span className={`where ${s.source}`}>{WHERE_LABEL[s.source]}</span>
+                <span className="took">{duration(s.ms)}</span>
               </li>
             ))}
-          </ul>
+          </ol>
         )}
       </section>
 

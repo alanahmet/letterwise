@@ -96,10 +96,15 @@ export function quoteIsInLetter(quote: string, redactedLetter: string): boolean 
 }
 
 function assertSafe(outgoing: string, entities: Entity[]) {
-  if (!configured) throw new Error('Connect a Firebase project to use the cloud step (see README).')
-  if (!policy.cloudEnabled) throw new Error('Cloud requests are switched off by the routing policy.')
+  // These messages are shown to the reader as they are.
+  if (!configured) throw new Error('Explaining letters is not available right now. Nothing was sent.')
+  if (!policy.cloudEnabled) throw new Error('Explaining letters is switched off at the moment. Nothing was sent.')
   const leaked = leaks(outgoing, entities)
-  if (leaked.length) throw new Error(`Blocked: ${leaked.length} hidden value(s) are still in the text.`)
+  if (leaked.length) {
+    throw new Error(
+      `Nothing was sent: ${leaked.length} of your hidden details still ${leaked.length === 1 ? 'appears' : 'appear'} in the text. Check the hidden details and try again.`,
+    )
+  }
 }
 
 export async function explain(redacted: string, entities: Entity[], language: string): Promise<Explanation> {
