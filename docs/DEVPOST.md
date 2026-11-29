@@ -77,6 +77,24 @@ Other Firebase products:
   monitoring does not cover on-device calls, so this fills the gap.
 - **Hosting** serves the app.
 
+## Proof, not promises
+
+"Your details stay on your device" is easy to claim. Three parts of Letterwise make it checkable.
+
+- **An outgoing-data guard.** A service worker reads every request before it leaves the browser and refuses any
+  that contains a detail the reader chose to hide. It is separate from the page's own check, holds the details in
+  memory only, and fails closed: a request to the AI endpoint with no list of hidden details is refused. The app
+  has a "Test the guard" button that tries to send a made-up hidden value and shows it being stopped, and a
+  downloadable receipt with the size and SHA-256 fingerprint of everything that left.
+- **A fact check on the device.** The device checks that each quoted sentence is in the letter word for word, reads
+  the date in that sentence in six languages, and compares it with the date the cloud gave. A changed date is
+  flagged and its calendar link withheld. The explanation shows a count such as "6 of 6 facts found in your letter".
+- **Tests and a benchmark in the repository.** `npm test` runs 20 tests with Node's built-in runner. `npm run bench`
+  measures the rules-only redaction on invented letters in six languages. On 72 development letters it hides
+  452 of 452 private details. On 24 held-out letters, never used to adjust the rules, it hides 109 of 136 (80.1%):
+  every number, date of birth, phone, email and bank account, but only 44% of names and 71% of addresses. We report
+  the held-out figure because it shows why the on-device model, the reader's review and the guard are all needed.
+
 ## Design choices
 
 - **Asking before the download.** Chrome's built-in model is roughly 4 GB. Letterwise says so and offers to continue
@@ -168,3 +186,5 @@ Authentication, Cloud Firestore, Firebase Hosting, React, TypeScript, Vite.
 5. Scroll to "What happened to your letter" at the bottom to see which steps stayed on the device and which were
    sent online.
 6. Load "Suspicious example" to see the scam check.
+7. Scroll to "What happened to your letter" and press "Test the guard": a request carrying a made-up hidden detail
+   is stopped before it leaves. "Download a receipt" lists what was sent, by size and fingerprint.

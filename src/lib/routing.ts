@@ -46,7 +46,13 @@ export async function run(
 ): Promise<{ text: string; source: Source; grounding?: GroundingMetadata }> {
   const chars = typeof request === 'string' ? request.length : request.map((p) => (typeof p === 'string' ? p.length : 0)).reduce((a, b) => a + b, 0)
   const t0 = performance.now()
-  const result = await model.generateContent(request)
+  const result = await model.generateContent(request).catch((e: unknown) => {
+    // The outgoing-data guard (public/guard-sw.js) refused the request. Say so in the reader's words.
+    if (String(e instanceof Error ? e.message : e).includes('BLOCKED_BY_LETTERWISE_GUARD')) {
+      throw new Error('Nothing was sent: the guard in your browser found a hidden detail in the request and stopped it. Check the hidden details and try again.', { cause: e })
+    }
+    throw e
+  })
   const source: Source = result.response.inferenceSource ?? (mode.includes('cloud') ? 'in_cloud' : 'on_device')
   record({ task, mode, source, ms: Math.round(performance.now() - t0), chars, at: Date.now() })
   return { text: result.response.text(), source, grounding: result.response.candidates?.[0]?.groundingMetadata }

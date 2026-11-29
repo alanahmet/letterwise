@@ -181,3 +181,14 @@ footer { margin-top: 40px; font-size: 0.82rem; color: var(--muted); max-width: 6
 .guide .bar { margin-top: 24px; }
 .guide .bar .hint { margin: 0; flex: 1 1 200px; }
 @media (max-width: 560px) { .guide { padding: 28px 24px; } }
+
+/* On-device fact check and the outgoing-data guard */
+.checked { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; margin: 18px 0 0; font-size: 0.92rem; color: var(--muted); }
+.checked.partly { color: var(--ink); }
+.src small { display: block; margin-top: 4px; }
+.guard { margin-top: 20px; border-top: 1px solid var(--soft); padding-top: 18px; font-size: 0.9rem; color: var(--muted); }
+.guard p { margin: 0; max-width: 64ch; }
+.guard strong { color: var(--ink); font-weight: 600; }
+.guard ul { margin: 10px 0 0; padding-left: 18px; display: grid; gap: 4px; }
+.guard .stopped { color: var(--danger); }
+.guard-actions { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; margin-top: 12px !important; }

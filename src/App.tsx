@@ -3,7 +3,9 @@ import './App.css'
 import { configured, policy, policyReady } from './lib/firebase'
 import { deviceStatus, onRoutes, type DeviceStatus, type RouteEvent, type Source } from './lib/routing'
 import { addManual, detect, redact, restore, type Entity } from './lib/redact'
-import { deadlineIcs, draftReply, explain, gist, prepareDevice, quoteIsInLetter, research, transcribe, type Explanation, type Reply, type Research, type Verdict } from './lib/assist'
+import { deadlineIcs, draftReply, explain, gist, prepareDevice, research, transcribe, type Explanation, type Reply, type Research, type Verdict } from './lib/assist'
+import { onGuard, selfTest, type GuardEvent, type GuardState } from './lib/guard'
+import { checkClaim, tally } from './lib/verify'
 import { SAMPLES } from './sample'
 
 // Languages people read, not the languages letters arrive in (the letter's language is detected).
@@ -109,17 +111,52 @@ const VERDICTS: Record<Verdict, string> = {
   possible_scam: 'This may be a scam',
 }
 
-/** The sentence a claim rests on, checked against the letter on this device. */
-function Evidence({ quote, letter }: { quote: string; letter: string }) {
+const longDate = (iso: string) => new Date(iso + 'T00:00:00').toLocaleDateString(undefined, { dateStyle: 'long' })
+
+/**
+ * The sentence a claim rests on, checked against the letter on this device: the quote must be in
+ * the letter word for word, and an exact date must be the date written in that sentence.
+ */
+function Evidence({ quote, letter, isoDate = '' }: { quote: string; letter: string; isoDate?: string }) {
   if (!quote?.trim()) return null
-  if (!quoteIsInLetter(quote, letter)) {
+  const check = checkClaim(quote, isoDate, letter)
+  if (check.status === 'not-found') {
     return <p className="src bad">Not found word for word in your letter, so check this yourself: “{quote}”</p>
+  }
+  if (check.status === 'date-differs') {
+    return (
+      <p className="src bad">
+        This date does not match your letter. Your letter says {check.letterDates.map(longDate).join(' or ')}: “{quote}”
+      </p>
+    )
   }
   return (
     <details className="src">
-      <summary>Found in your letter</summary>
+      <summary>{isoDate && check.status === 'confirmed' ? 'Date found in your letter' : 'Found in your letter'}</summary>
       <blockquote>“{quote}”</blockquote>
+      {isoDate && check.status === 'quote-only' && <small>The exact date is worked out from this sentence. It is not written in your letter.</small>}
     </details>
+  )
+}
+
+const kb = (bytes: number) => (bytes < 1024 ? `${bytes} bytes` : `${(bytes / 1024).toFixed(1)} KB`)
+
+/** What the outgoing-data guard has done, in the reader's words. */
+function GuardLine({ event }: { event: GuardEvent }) {
+  if (event.type === 'blocked') {
+    return (
+      <li className="stopped">
+        {event.reason === 'not-armed'
+          ? 'Stopped a request because the guard had no list of hidden details for it.'
+          : `Stopped a request that contained ${event.found} hidden detail${event.found === 1 ? '' : 's'}. Nothing was sent.`}
+      </li>
+    )
+  }
+  return (
+    <li>
+      Checked {kb(event.bytes ?? 0)} before it left: none of your {event.checked} hidden detail{event.checked === 1 ? '' : 's'} in it
+      {event.placeholders ? `, ${event.placeholders} placeholder${event.placeholders === 1 ? '' : 's'} in their place` : ''}.
+    </li>
   )
 }
 
@@ -202,6 +239,10 @@ export default function App() {
   const [online, setOnline] = useState(() => navigator.onLine)
   const [view, setView] = useState(1)
   const [guide, setGuide] = useState(() => !guideSeen())
+  const [guardState, setGuardState] = useState<GuardState>('starting')
+  const [guardEvents, setGuardEvents] = useState<GuardEvent[]>([])
+  const [guardTest, setGuardTest] = useState<string | null>(null)
+  useEffect(() => onGuard((state, events) => (setGuardState(state), setGuardEvents(events))), [])
   const closeGuide = useCallback(() => {
     setGuide(false)
     try {
@@ -326,6 +367,40 @@ export default function App() {
     setReply(null)
     setRules(null)
   }
+
+  const hiddenValues = () => (entities ?? []).filter((e) => e.enabled).map((e) => e.text)
+  const onGuardTest = async () => {
+    setGuardTest('Testing…')
+    const result = await selfTest(hiddenValues())
+    setGuardTest(
+      result === 'blocked'
+        ? 'It works: a test request carrying a made-up hidden detail was stopped before it left.'
+        : result === 'off'
+          ? 'The guard is not running in this browser, so there was nothing to test.'
+          : 'The test request was not stopped. Do not rely on the guard in this browser.',
+    )
+  }
+  const downloadReceipt = () => {
+    const receipt = {
+      about: 'Letterwise receipt: what left this device. Sizes and fingerprints only; no letter text is recorded.',
+      made: new Date().toISOString(),
+      guard: guardState,
+      requests: guardEvents,
+      steps: routes.map(({ task, source, ms, chars, at }) => ({ step: STEP_LABEL[task] ?? task, where: WHERE_LABEL[source], ms, chars, at })),
+    }
+    const url = URL.createObjectURL(new Blob([JSON.stringify(receipt, null, 2)], { type: 'application/json' }))
+    Object.assign(document.createElement('a'), { href: url, download: 'letterwise-receipt.json' }).click()
+    URL.revokeObjectURL(url)
+  }
+
+  // Every deadline and step the cloud gave, checked against the letter on this device.
+  const checkedLetter = showReal ? letter : outgoing
+  const facts = explanation
+    ? tally([
+        ...(explanation.deadlines ?? []).map((d) => checkClaim(show(d.quote), d.isoDate, checkedLetter)),
+        ...(explanation.steps ?? []).map((st) => checkClaim(show(st.quote), '', checkedLetter)),
+      ])
+    : null
 
   const reached = explanation ? 3 : entities ? 2 : 1
   const hiddenCount = entities?.filter((e) => e.enabled).length ?? 0
@@ -500,6 +575,12 @@ export default function App() {
                 </details>
               )}
               <p className="summary">{show(explanation.summary)}</p>
+              {facts && facts.total > 0 && (
+                <p className={`checked ${facts.confirmed < facts.total ? 'partly' : ''}`}>
+                  <Badge source="on_device" /> {facts.confirmed} of {facts.total} facts found in your letter, checked on this device.
+                  {facts.wrongDates > 0 && ` ${facts.wrongDates} date${facts.wrongDates === 1 ? ' does' : 's do'} not match your letter.`}
+                </p>
+              )}
 
               <div className="facts">
                 <div>
@@ -514,12 +595,12 @@ export default function App() {
                         <li key={i}>
                           <strong>{show(d.when)}</strong>
                           <span>{show(d.what)}</span>
-                          {explanation.genuine?.verdict !== 'possible_scam' && deadlineIcs(d.isoDate, '', '') && (
+                          {explanation.genuine?.verdict !== 'possible_scam' && deadlineIcs(d.isoDate, '', '') && checkClaim(show(d.quote), d.isoDate, checkedLetter).status !== 'date-differs' && (
                             <button type="button" className="link" onClick={() => downloadIcs(d.isoDate, show(d.what), show(explanation.summary))}>
                               Add to calendar
                             </button>
                           )}
-                          <Evidence quote={show(d.quote)} letter={showReal ? letter : outgoing} />
+                          <Evidence quote={show(d.quote)} letter={checkedLetter} isoDate={d.isoDate} />
                         </li>
                       ))}
                     </ul>
@@ -534,7 +615,7 @@ export default function App() {
                     {explanation.steps.map((s, i) => (
                       <li key={i}>
                         {show(s.action)}
-                        <Evidence quote={show(s.quote)} letter={showReal ? letter : outgoing} />
+                        <Evidence quote={show(s.quote)} letter={checkedLetter} />
                       </li>
                     ))}
                   </ol>
@@ -684,6 +765,20 @@ export default function App() {
             ))}
           </ol>
         )}
+        <div className="guard">
+          <p>
+            <strong>Outgoing-data guard: {guardState === 'on' ? 'on' : guardState === 'off' ? 'not running' : 'starting'}.</strong>{' '}
+            {guardState === 'off'
+              ? 'This browser did not start it. The page’s own check still stops a hidden detail from being sent.'
+              : 'A second, separate check in your browser reads every request before it leaves and stops any that contains a detail you chose to hide.'}
+          </p>
+          {guardEvents.length > 0 && <ul>{guardEvents.slice(0, 4).map((e) => <GuardLine key={`${e.at}-${e.type}-${e.sha256 ?? ''}`} event={e} />)}</ul>}
+          <p className="guard-actions">
+            <button type="button" className="link" onClick={onGuardTest}>Test the guard</button>
+            {(guardEvents.length > 0 || routes.length > 0) && <button type="button" className="link" onClick={downloadReceipt}>Download a receipt</button>}
+            {guardTest && <span role="status">{guardTest}</span>}
+          </p>
+        </div>
       </section>
 
       {guide && <Guide onClose={closeGuide} />}

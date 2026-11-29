@@ -2,6 +2,9 @@ import { getGenerativeModel, InferenceMode, Schema, type Part } from 'firebase/a
 import { ai, configured, policy } from './firebase'
 import { run, type Source } from './routing'
 import { getDetector, leaks, type Entity } from './redact'
+import { arm } from './guard'
+
+export { quoteIsInLetter } from './verify'
 
 /** Downloads/warms the built-in model. Must be called from a user gesture (Chrome rule). */
 export function prepareDevice(onProgress?: (fraction: number) => void) {
@@ -82,23 +85,11 @@ const explanationSchema = Schema.object({
   },
 })
 
-const squash = (s: string) => s.replace(/[’‘`]/g, "'").replace(/\s+/g, ' ').trim().toLowerCase()
-
 /**
- * Checks a quote returned by the cloud against the letter, on this device.
- * A quote that is not literally in the letter is flagged rather than trusted.
+ * The gate every online request passes. First the page's own check, then the outgoing-data guard
+ * is told which details must not leave, so the request is checked a second time on its way out.
  */
-export function quoteIsInLetter(quote: string, redactedLetter: string): boolean {
-  const letter = squash(redactedLetter)
-  // A quote the model shortened with "…" counts only if every remaining piece is in the letter.
-  const pieces = squash(quote)
-    .split(/…|\.{3}/)
-    .map((p) => p.replace(/^["'“”«» ]+|["'“”«».,;: ]+$/g, ''))
-    .filter(Boolean)
-  return pieces.length > 0 && pieces.join('').length >= 8 && pieces.every((p) => letter.includes(p))
-}
-
-function assertSafe(outgoing: string, entities: Entity[]) {
+async function assertSafe(outgoing: string, entities: Entity[]) {
   // These messages are shown to the reader as they are.
   if (!configured) throw new Error('Explaining letters is not available right now. Nothing was sent.')
   if (!policy.cloudEnabled) throw new Error('Explaining letters is switched off at the moment. Nothing was sent.')
@@ -108,10 +99,11 @@ function assertSafe(outgoing: string, entities: Entity[]) {
       `Nothing was sent: ${leaked.length} of your hidden details still ${leaked.length === 1 ? 'appears' : 'appear'} in the text. Check the hidden details and try again.`,
     )
   }
+  await arm(entities.filter((e) => e.enabled).map((e) => e.text))
 }
 
 export async function explain(redacted: string, entities: Entity[], language: string): Promise<Explanation> {
-  assertSafe(redacted, entities)
+  await assertSafe(redacted, entities)
   const model = getGenerativeModel(ai, {
     mode: InferenceMode.ONLY_IN_CLOUD,
     inCloudParams: {
@@ -171,7 +163,7 @@ export interface Research {
 }
 
 export async function research(redacted: string, entities: Entity[], summary: string, language: string): Promise<Research> {
-  assertSafe(redacted, entities)
+  await assertSafe(redacted, entities)
   const model = getGenerativeModel(ai, {
     mode: InferenceMode.ONLY_IN_CLOUD,
     inCloudParams: { model: policy.cloudModel, tools: [{ googleSearch: {} }] },
@@ -250,7 +242,7 @@ export async function draftReply(
   /** Rules found by research(), so the reply can name the right provision. */
   rules = '',
 ): Promise<Reply> {
-  assertSafe(redacted + intent, entities)
+  await assertSafe(redacted + intent, entities)
   const model = getGenerativeModel(ai, {
     mode: InferenceMode.PREFER_IN_CLOUD,
     inCloudParams: {

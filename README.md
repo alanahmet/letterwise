@@ -86,6 +86,42 @@ Code: [`src/lib/redact.ts`](src/lib/redact.ts), [`src/lib/assist.ts`](src/lib/as
   monitoring does not cover on-device calls, so this fills the gap.
 - **Hosting** — serves the built app.
 
+## Proof, not promises
+
+Three things back the claim that personal details stay on the device.
+
+**1. An outgoing-data guard.** A service worker (`public/guard-sw.js`) sits between the page and the network and
+reads every request that carries a body. If a request contains a detail the reader chose to hide, it is refused
+before it leaves. This check is separate from the page's own check in `src/lib/assist.ts`, so a bug in the page
+cannot send a hidden detail on its own. The hidden details are held in memory only. A request to the AI endpoint
+that arrives when the guard has no list is refused: it fails closed. "Test the guard" in the app sends a made-up
+value and shows that it is stopped, and "Download a receipt" gives the size and SHA-256 fingerprint of each
+request that left.
+
+**2. A fact check on the device.** For every deadline and step the cloud returns, the device checks that the quoted
+sentence is in the letter word for word, reads the date written in that sentence, and compares it with the date the
+cloud gave (`src/lib/verify.ts`). A changed date is shown as "This date does not match your letter", and the
+calendar link is withheld. The explanation carries a count such as "6 of 6 facts found in your letter".
+
+**3. Tests and a benchmark.** No extra tooling is needed; both use Node's built-in test runner.
+
+```bash
+npm test        # 20 tests: guard matching, date and quote checks, redaction rules
+npm run bench   # redaction measured on invented letters in six languages
+```
+
+The benchmark measures the basic check alone: the rules that run when no on-device model is available.
+
+| Set | Letters | Private details hidden | Names | Addresses | Numbers, dates of birth, phones, emails, bank accounts |
+|---|---|---|---|---|---|
+| Development (the rules were adjusted against these) | 72 | 452 of 452 (100%) | 100% | 100% | 100% |
+| Held-out (never used to adjust the rules) | 24 | 109 of 136 (80.1%) | 44.4% | 70.8% | 100% |
+
+In both sets the deadline and the sender stayed readable in every letter, and the guard agreed with the page on
+every letter. The held-out figure is the honest one: rules catch every number, but miss names and addresses in
+layouts they have not seen. That gap is what the on-device model and the reader's own review are for, and it is why
+the guard exists: whatever is marked hidden cannot leave. Employers are not covered by the rules at all (0 of 44).
+
 ## Run it locally
 
 Requires Node 20+ and Chrome desktop 139+.
