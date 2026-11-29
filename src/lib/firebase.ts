@@ -5,15 +5,16 @@ import { getAuth, signInAnonymously } from 'firebase/auth'
 import { getFirestore, type Firestore } from 'firebase/firestore'
 import { fetchAndActivate, getRemoteConfig, getValue, type RemoteConfig } from 'firebase/remote-config'
 
-const env = import.meta.env
-
+// Read each variable as `import.meta.env.NAME`. Vite inlines those one by one and drops the
+// DEV-only branches from a production build; `const env = import.meta.env` would instead inline
+// the whole object, local App Check debug token included (vite.config.ts fails such a build).
 const firebaseConfig = {
-  apiKey: env.VITE_FIREBASE_API_KEY,
-  authDomain: env.VITE_FIREBASE_AUTH_DOMAIN,
-  projectId: env.VITE_FIREBASE_PROJECT_ID,
-  storageBucket: env.VITE_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID,
-  appId: env.VITE_FIREBASE_APP_ID,
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
+  appId: import.meta.env.VITE_FIREBASE_APP_ID,
 }
 
 /** True when a real Firebase project is wired in. Without it only on-device features work. */
@@ -28,11 +29,11 @@ const app = initializeApp(
 if (configured) {
   // App Check is required by Firebase AI Logic. Locally we use the debug provider;
   // the token printed in the console must be registered in the Firebase console.
-  if (env.DEV) {
+  if (import.meta.env.DEV) {
     ;(self as unknown as Record<string, unknown>).FIREBASE_APPCHECK_DEBUG_TOKEN =
-      env.VITE_APPCHECK_DEBUG_TOKEN || true
+      import.meta.env.VITE_APPCHECK_DEBUG_TOKEN || true
   }
-  const siteKey = env.VITE_APPCHECK_SITE_KEY || (env.DEV ? 'debug-provider-only' : '')
+  const siteKey = import.meta.env.VITE_APPCHECK_SITE_KEY || (import.meta.env.DEV ? 'debug-provider-only' : '')
   if (siteKey) {
     initializeAppCheck(app, {
       provider: new ReCaptchaEnterpriseProvider(siteKey),
@@ -72,7 +73,7 @@ export const policyReady: Promise<void> = (async () => {
   if (!configured) return
   try {
     rc = getRemoteConfig(app)
-    rc.settings.minimumFetchIntervalMillis = env.DEV ? 0 : 3_600_000
+    rc.settings.minimumFetchIntervalMillis = import.meta.env.DEV ? 0 : 3_600_000
     rc.defaultConfig = defaults
     await fetchAndActivate(rc)
   } catch (e) {
