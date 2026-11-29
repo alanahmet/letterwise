@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import './App.css'
-import { configured, policyReady } from './lib/firebase'
+import { configured, policy, policyReady } from './lib/firebase'
 import { deviceStatus, onRoutes, type DeviceStatus, type RouteEvent, type Source } from './lib/routing'
 import { addManual, detect, redact, restore, type Entity } from './lib/redact'
-import { deadlineIcs, draftReply, explain, gist, prepareDevice, quoteIsInLetter, transcribe, type Explanation, type Reply, type Verdict } from './lib/assist'
+import { deadlineIcs, draftReply, explain, gist, prepareDevice, quoteIsInLetter, research, transcribe, type Explanation, type Reply, type Research, type Verdict } from './lib/assist'
 import { SAMPLES } from './sample'
 
 // Languages people read, not the languages letters arrive in (the letter's language is detected).
@@ -35,6 +35,7 @@ const STEP_LABEL: Record<string, string> = {
   'Find personal data': 'Found your personal details',
   'Quick gist': 'Wrote a short summary',
   'Explain letter': 'Explained your letter',
+  'Research rules': 'Looked up the rules on official sites',
   'Draft reply': 'Drafted your reply',
 }
 // Every cloud request sends only the hidden version (assist.ts blocks it otherwise).
@@ -65,6 +66,31 @@ function activity(routes: RouteEvent[]) {
     }
   }
   return rows
+}
+
+/**
+ * Google requires its "Search suggestions" to be shown, as provided, with any answer that used
+ * Google Search. A shadow root keeps its styles and the page's styles apart.
+ */
+function SearchSuggestions({ html }: { html: string }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const host = ref.current
+    if (!host) return
+    const root = host.shadowRoot ?? host.attachShadow({ mode: 'open' })
+    root.innerHTML = html
+    root.querySelectorAll('a').forEach((a) => {
+      a.target = '_blank'
+      a.rel = 'noopener noreferrer'
+    })
+  }, [html])
+  return <div ref={ref} className="search-suggestions" />
+}
+
+const SENDER: Record<Research['sender']['status'], string> = {
+  matches: 'The sender’s contact details match the official ones',
+  differs: 'The sender’s contact details do not match the official ones',
+  unknown: 'The sender’s contact details could not be confirmed',
 }
 
 /** Renders text with [PLACEHOLDER_1] tokens highlighted. */
@@ -171,6 +197,7 @@ export default function App() {
   const [showReal, setShowReal] = useState(true)
   const [intent, setIntent] = useState('')
   const [reply, setReply] = useState<Reply | null>(null)
+  const [rules, setRules] = useState<Research | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const [online, setOnline] = useState(() => navigator.onLine)
   const [view, setView] = useState(1)
@@ -228,6 +255,7 @@ export default function App() {
     setGistText(null)
     setExplanation(null)
     setReply(null)
+    setRules(null)
     setError(null)
     setView(1)
   }
@@ -247,6 +275,8 @@ export default function App() {
       setAskDownload(false)
       setExplanation(null)
       setReply(null)
+      setRules(null)
+    setRules(null)
       setGistText(null)
       let useModel = wantModel
       if (useModel) {
@@ -271,9 +301,22 @@ export default function App() {
       setView(3)
     })
 
-  const onReply = () =>
+  const onReply = (wanted = intent) =>
     guard('Drafting a reply…', async () => {
-      setReply(await draftReply(outgoing, entities!, intent, explanation?.letterLanguage ?? '', language))
+      const found = rules?.rules.map((r) => `- ${r.title}: ${r.text}`).join('\n') ?? ''
+      setReply(await draftReply(outgoing, entities!, wanted, explanation?.letterLanguage ?? '', language, found))
+    })
+
+  // Runs only when the reader asks for it: most letters are clear without a web search.
+  const onResearch = () =>
+    guard('Looking up the rules on official sites…', async () => {
+      if (!navigator.onLine) throw new Error('There is no internet connection. Looking up the rules needs one.')
+      try {
+        setRules(await research(outgoing, entities!, explanation!.summary, language))
+      } catch (e) {
+        console.warn('Rules lookup failed', e)
+        throw new Error('Looking up the rules did not work this time. Nothing else is affected: you can still write a reply below.', { cause: e })
+      }
     })
 
   const toggle = (i: number) => {
@@ -281,6 +324,7 @@ export default function App() {
     // The explanation was made from the previous outgoing text.
     setExplanation(null)
     setReply(null)
+    setRules(null)
   }
 
   const reached = explanation ? 3 : entities ? 2 : 1
@@ -524,12 +568,78 @@ export default function App() {
               )}
             </section>
 
+            {rules && (
+              <section className="card" dir="auto">
+                <h2>Your options <Badge source="in_cloud" /></h2>
+                <p className={`sender ${rules.sender.status}`}>
+                  <strong>{SENDER[rules.sender.status]}.</strong> {show(rules.sender.text)}
+                </p>
+                {rules.rules.length > 0 && (
+                  <>
+                    <h3>What the rules say</h3>
+                    <dl className="rules">
+                      {rules.rules.map((r, i) => (
+                        <div key={i}><dt>{show(r.title)}</dt><dd>{show(r.text)}</dd></div>
+                      ))}
+                    </dl>
+                  </>
+                )}
+                {rules.options.length > 0 && (
+                  <>
+                    <h3>What you could write back</h3>
+                    <ul className="options">
+                      {rules.options.map((o, i) => (
+                        <li key={i}>
+                          <div>
+                            <strong>{show(o.label)}</strong>
+                            <span>{show(o.text)}</span>
+                          </div>
+                          <button
+                            type="button"
+                            className="ghost"
+                            disabled={!!busy}
+                            onClick={() => {
+                              setIntent(o.intent)
+                              void onReply(o.intent)
+                            }}
+                          >
+                            Write this reply
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+                {rules.sources.length > 0 && (
+                  <p className="sources">
+                    <span>Looked up on:</span>
+                    {rules.sources.map((s, i) => (
+                      <a key={i} href={s.uri} target="_blank" rel="noopener noreferrer">{s.title || 'source'}</a>
+                    ))}
+                  </p>
+                )}
+                {rules.searchHtml && <SearchSuggestions html={rules.searchHtml} />}
+                <small className="fineprint">
+                  This comes from the web, not from your letter. Open the sources to check it. It is information, not legal advice.
+                </small>
+              </section>
+            )}
+
             <section className="card" dir="auto">
               <h2>Write back</h2>
               <p className="lead">Say what you want in your own language. The reply is written in {explanation.letterLanguage || 'the language of the letter'}.</p>
+              {!rules && policy.webLookup && (
+                <p className={`lookup ${explanation.lookupHelps ? 'suggested' : ''}`}>
+                  {explanation.lookupHelps
+                    ? 'Not sure what you are allowed to ask for? The rules behind this letter can be looked up on official sites.'
+                    : 'This letter looks clear as it is. You can still check the rules on official sites.'}{' '}
+                  <button type="button" className="link" disabled={!!busy} onClick={onResearch}>Look up the rules</button>
+                  <small>Only the version with your details hidden is used for the search.</small>
+                </p>
+              )}
               <div className="bar">
                 <input value={intent} onChange={(e) => setIntent(e.target.value)} placeholder="For example: I need two more weeks" aria-label="What you want to say" />
-                <button type="button" className="primary" disabled={!!busy} onClick={onReply}>Draft a reply</button>
+                <button type="button" className="primary" disabled={!!busy} onClick={() => onReply()}>Draft a reply</button>
               </div>
               {reply && (
                 <div className="replies">

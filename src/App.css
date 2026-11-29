@@ -115,6 +115,27 @@ dd { margin: 0; color: var(--muted); }
 .replies { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 0 16px; }
 .replies .sheet { font-family: inherit; font-size: 0.92rem; max-height: 420px; }
 
+/* Rules looked up online */
+.lookup { margin: 0 0 12px; padding: 10px 14px; border-radius: 10px; border: 1px dashed var(--line); font-size: 0.9rem; color: var(--muted); }
+.lookup.suggested { border-style: solid; background: var(--cloud-bg); color: inherit; }
+.lookup small { display: block; margin-top: 2px; color: var(--muted); font-size: 0.8rem; }
+.sender { margin: 0 0 14px; padding: 10px 14px; border-radius: 10px; background: var(--cloud-bg); font-size: 0.92rem; }
+.sender.differs { background: var(--danger-bg); color: var(--danger); }
+.rules { margin: 0 0 6px; display: grid; gap: 10px; }
+.rules dt { font-weight: 600; }
+.options { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 8px; }
+.options li { display: flex; align-items: center; justify-content: space-between; gap: 14px; border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; }
+.options li div { display: grid; gap: 2px; }
+.options li span { color: var(--muted); font-size: 0.875rem; }
+.options li button { white-space: nowrap; flex: none; }
+.sources { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 12px 0 8px; font-size: 0.85rem; }
+.sources span { color: var(--muted); }
+.sources a { border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; text-decoration: none; color: inherit; }
+.sources a:hover { text-decoration: underline; }
+.search-suggestions { margin: 8px 0; }
+.fineprint { display: block; color: var(--muted); font-size: 0.8rem; }
+@media (max-width: 560px) { .options li { flex-direction: column; align-items: stretch; } }
+
 /* Routing trail */
 .trail { margin-top: 28px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; }
 .trail h3 { font-family: var(--serif); font-size: 1.15rem; margin: 0; }

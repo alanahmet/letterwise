@@ -66,6 +66,8 @@ const defaults = {
   local_chunk_chars: 2500,
   /** Kill switch for every cloud call. */
   cloud_enabled: true,
+  /** Looking up rules with Google Search. Needs the pay-as-you-go plan, so it is off until switched on. */
+  web_lookup: import.meta.env.DEV,
 }
 
 let rc: RemoteConfig | null = null
@@ -87,6 +89,9 @@ export const policy = {
   },
   get localChunkChars() {
     return (rc && getValue(rc, 'local_chunk_chars').asNumber()) || defaults.local_chunk_chars
+  },
+  get webLookup() {
+    return rc ? getValue(rc, 'web_lookup').asBoolean() : defaults.web_lookup
   },
   get cloudEnabled() {
     return rc ? getValue(rc, 'cloud_enabled').asBoolean() : defaults.cloud_enabled

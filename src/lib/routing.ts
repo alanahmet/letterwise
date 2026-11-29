@@ -1,5 +1,5 @@
 import { addDoc, collection } from 'firebase/firestore'
-import type { GenerativeModel, Part } from 'firebase/ai'
+import type { GenerativeModel, GroundingMetadata, Part } from 'firebase/ai'
 import { db, uidReady } from './firebase'
 
 export type Source = 'on_device' | 'in_cloud'
@@ -43,13 +43,13 @@ export async function run(
   mode: string,
   model: GenerativeModel,
   request: string | Array<string | Part>,
-): Promise<{ text: string; source: Source }> {
+): Promise<{ text: string; source: Source; grounding?: GroundingMetadata }> {
   const chars = typeof request === 'string' ? request.length : request.map((p) => (typeof p === 'string' ? p.length : 0)).reduce((a, b) => a + b, 0)
   const t0 = performance.now()
   const result = await model.generateContent(request)
   const source: Source = result.response.inferenceSource ?? (mode.includes('cloud') ? 'in_cloud' : 'on_device')
   record({ task, mode, source, ms: Math.round(performance.now() - t0), chars, at: Date.now() })
-  return { text: result.response.text(), source }
+  return { text: result.response.text(), source, grounding: result.response.candidates?.[0]?.groundingMetadata }
 }
 
 export type DeviceStatus = 'available' | 'downloadable' | 'downloading' | 'unavailable'
