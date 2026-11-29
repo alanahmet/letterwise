@@ -6,8 +6,10 @@ Copy the sections below into the Devpost form. Fill in the three links at the en
 
 ## Letterwise
 
-**Official letters in a language you are still learning, explained in yours. Your name, address and numbers never
-leave your device.**
+**Your device hides who you are. The cloud explains what the letter says. Your device checks the answer.**
+
+Official letters in a language you are still learning, explained in yours, without choosing between a private tool
+and a capable one.
 
 ## Inspiration
 
@@ -21,7 +23,11 @@ afford to leak: full name, home address, tax and case numbers, date of birth, ba
 People are also right to distrust AI for paperwork that matters, and many were unhappy to find a multi-gigabyte
 model downloaded to their browser without being asked.
 
-Letterwise is built for that person and those worries.
+So today a newcomer has two imperfect choices. A tool that runs entirely on the device is private, but it can only
+understand what a small model or a fixed set of rules covers. A cloud chatbot understands almost any letter in
+almost any language, but it sees everything.
+
+Letterwise refuses that trade-off by splitting the work: each step runs where it is allowed to see what it sees.
 
 ## What it does
 
@@ -85,14 +91,23 @@ Other Firebase products:
 
 ## How it differs from existing letter explainers
 
-Apps and hackathon projects that explain official letters already exist, and so do tools that mask personal data
-before a prompt reaches a chatbot. Letterwise puts the two together for this audience and makes the routing itself
-part of the product:
+Tools that explain official letters already exist, and they fall into two groups. Some run entirely on the device:
+private, but limited to what local rules, templates or a small model can understand. Others send the letter to a
+cloud model: capable, but the model sees the reader's name, address and numbers. Explaining a letter, spotting a
+scam and drafting a reply are common to both groups. What Letterwise adds is the split between them:
 
-- the inference mode is chosen per task from what that task is allowed to see, and the reader is shown the result;
-- every deadline and step is backed by a quote that is checked against the letter on the device;
-- the reply is written in the letter's language, with a translation in the reader's;
-- the 4 GB on-device model is never downloaded without asking, and the private steps keep working offline.
+1. **The work is divided by what each step may see.** Steps that read the raw letter run only on the device, with no
+   cloud fallback. The cloud model gets an anonymised copy that the reader has seen and approved. "What happened to
+   your letter" shows that split step by step.
+2. **The device checks the cloud.** Every deadline and step comes back with a quote, and the device checks that quote
+   against the original letter. Elsewhere, checking the facts is left to the reader, who by definition struggles to
+   read the letter.
+3. **The letter and the reader speak different languages.** A German, Dutch or French letter is explained in one of
+   17 languages, and the reply goes back in the letter's language with a translation in the reader's. That needs a
+   strong multilingual model, which is exactly why the cloud step exists.
+
+Around that: the 4 GB on-device model is never downloaded without asking, and the private steps keep working
+offline.
 
 ## Challenges
 

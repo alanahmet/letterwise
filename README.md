@@ -1,6 +1,8 @@
 # Letterwise
 
-**Official letters in a language you are still learning, explained in yours. Your name, address and numbers never leave your device.**
+**Your device hides who you are. The cloud explains what the letter says. Your device checks the answer.**
+
+Official letters in a language you are still learning, explained in yours, without choosing between a private tool and a capable one.
 
 **Live demo:** https://letterwise-85931.web.app (Chrome on desktop for the on-device steps)
 
