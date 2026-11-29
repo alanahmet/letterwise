@@ -42,7 +42,9 @@ Letterwise is built for that person and those worries.
 6. **Restore.** Placeholders are swapped back to your real details locally, so everything reads naturally without
    the cloud ever seeing them.
 
-A side panel shows where every step ran, device or cloud, with its size and timing.
+A panel called "What happened to your letter" lists every step in plain words, where it ran ("Stayed on this
+device" or "Sent online, with your details hidden") and how long it took, so the privacy boundary is something the
+reader can see, not a promise in the small print.
 
 ## How we built it: hybrid inference with a reason for every route
 
@@ -73,11 +75,24 @@ Other Firebase products:
 
 - **Asking before the download.** Chrome's built-in model is roughly 4 GB. Letterwise says so and offers to continue
   with rules only.
-- **Honest degradation.** On phones and other browsers there is no on-device model. The app says "rules only",
+- **Honest degradation.** On phones and other browsers there is no on-device model. The app says "Basic check only",
   disables photo scanning and asks the user to review the outgoing text, instead of quietly sending everything to
   the cloud.
 - **Works offline where it can.** Hiding details and the gist run with the network off; the app says clearly which
   step needs a connection.
+- **Plain language throughout.** The people this is for are reading in a second or third language, so the interface
+  never shows internal names: no "inference modes", "PII" or "redaction" on screen, just what happened and where.
+
+## How it differs from existing letter explainers
+
+Apps and hackathon projects that explain official letters already exist, and so do tools that mask personal data
+before a prompt reaches a chatbot. Letterwise puts the two together for this audience and makes the routing itself
+part of the product:
+
+- the inference mode is chosen per task from what that task is allowed to see, and the reader is shown the result;
+- every deadline and step is backed by a quote that is checked against the letter on the device;
+- the reply is written in the letter's language, with a translation in the reader's;
+- the 4 GB on-device model is never downloaded without asking, and the private steps keep working offline.
 
 ## Challenges
 
@@ -104,6 +119,14 @@ is private, the cloud handles what is hard, and the app never pretends otherwise
 - More letter languages in the rules, and country-specific glossaries.
 - A local history of letters and deadlines that stays on the device.
 
+## Built during the submission period
+
+Letterwise is a new project, created during the submission period: the project was set up on 27 November 2026 and
+the first commit is from 29 November 2026. It starts from the standard Vite React + TypeScript template and uses
+open-source libraries under their own licences (React, the Firebase JavaScript SDK, Vite; see `package.json`).
+Everything else (the redaction rules, prompts, routing, interface and sample letters) was written for this
+hackathon. Claude Code was used as an AI coding assistant. No other pre-existing code or work is included.
+
 ## Limits
 
 Letterwise explains letters. It does not fill in or submit forms and it is not legal advice.
@@ -127,4 +150,6 @@ Authentication, Cloud Firestore, Firebase Hosting, React, TypeScript, Vite.
    "Hide my details". If the model is not downloaded yet, the app asks first; "Continue without it" runs the rules only.
 3. Review the outgoing text, then press "Send and explain".
 4. Try "Add to calendar" on a deadline and "Draft a reply".
-5. Load "Suspicious example" to see the scam check.
+5. Scroll to "What happened to your letter" at the bottom to see which steps stayed on the device and which were
+   sent online.
+6. Load "Suspicious example" to see the scam check.

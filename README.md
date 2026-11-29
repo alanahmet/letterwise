@@ -36,7 +36,8 @@ they do, and the cloud never learns who they are.
 5. **Restore** — placeholders are swapped back to your real details locally, so the explanation and the reply
    read naturally without the cloud ever seeing them.
 
-A side panel shows where every step ran (device or cloud), its size and its timing. Hiding details and the
+A "What happened to your letter" panel lists each step in plain words, where it ran ("Stayed on this device" or
+"Sent online, with your details hidden") and how long it took. Hiding details and the
 gist keep working with the network off; the app says which step needs a connection.
 
 Three things are there to earn trust, because people are right to be wary of AI for paperwork that matters:
@@ -112,6 +113,9 @@ npx firebase deploy --only hosting,firestore:rules
 ```
 
 Set `VITE_APPCHECK_SITE_KEY` to a reCAPTCHA Enterprise (Google Cloud Fraud Defense) site key registered in App Check before building for production.
+
+The local App Check debug token is used only by the dev server. `vite.config.ts` fails any build whose output would
+contain it, so it cannot be deployed by accident.
 
 ## Submission material
 
