@@ -3,6 +3,7 @@ import './App.css'
 import { configured, policy, policyReady } from './lib/firebase'
 import { deviceStatus, onRoutes, type DeviceStatus, type RouteEvent, type Source } from './lib/routing'
 import { addManual, detect, redact, restore, type Entity } from './lib/redact'
+import { buildPlan, daysUntil, planIcs, reminder, type SavedPlan } from './lib/plan'
 import { deadlineIcs, draftReply, explain, gist, prepareDevice, research, transcribe, type Explanation, type Reply, type Research, type Verdict } from './lib/assist'
 import { onGuard, selfTest, type GuardEvent, type GuardState } from './lib/guard'
 import { checkClaim, tally } from './lib/verify'
@@ -17,13 +18,38 @@ const LANGUAGES: Array<[code: string, name: string]> = [
 const browserLanguage = () =>
   LANGUAGES.find(([code]) => navigator.language?.toLowerCase().startsWith(code))?.[1] ?? 'English'
 
-function downloadIcs(isoDate: string, title: string, details: string) {
-  const ics = deadlineIcs(isoDate, title, details)
+function saveIcs(ics: string | null, name: string) {
   if (!ics) return
   const url = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }))
-  const a = Object.assign(document.createElement('a'), { href: url, download: `deadline-${isoDate}.ics` })
+  const a = Object.assign(document.createElement('a'), { href: url, download: name })
   a.click()
   URL.revokeObjectURL(url)
+}
+const downloadIcs = (isoDate: string, title: string, details: string) =>
+  saveIcs(deadlineIcs(isoDate, title, details), `deadline-${isoDate}.ics`)
+
+// The plan for the last letter, kept in this browser only so the app can remind the reader next time.
+const PLAN_KEY = 'letterwise.plan'
+const today = () => new Date().toISOString().slice(0, 10)
+function loadPlan(): SavedPlan | null {
+  try {
+    const plan = JSON.parse(localStorage.getItem(PLAN_KEY) ?? 'null')
+    return plan && Array.isArray(plan.tasks) && Array.isArray(plan.done) ? plan : null
+  } catch {
+    return null
+  }
+}
+function storePlan(plan: SavedPlan | null) {
+  try {
+    if (plan) localStorage.setItem(PLAN_KEY, JSON.stringify(plan))
+    else localStorage.removeItem(PLAN_KEY)
+  } catch {
+    // Private windows may refuse storage; the plan still works for this visit.
+  }
+}
+const dueLabel = (due: string) => {
+  const days = daysUntil(due, today())
+  return days < 0 ? `was due ${longDate(due)}` : days === 0 ? 'due today' : days === 1 ? 'due tomorrow' : `due ${longDate(due)}, in ${days} days`
 }
 
 function Badge({ source }: { source: Source | 'rules' }) {
@@ -235,6 +261,7 @@ export default function App() {
   const [intent, setIntent] = useState('')
   const [reply, setReply] = useState<Reply | null>(null)
   const [rules, setRules] = useState<Research | null>(null)
+  const [saved, setSaved] = useState<SavedPlan | null>(loadPlan)
   const fileRef = useRef<HTMLInputElement>(null)
   const [online, setOnline] = useState(() => navigator.onLine)
   const [view, setView] = useState(1)
@@ -399,8 +426,25 @@ export default function App() {
     ? tally([
         ...(explanation.deadlines ?? []).map((d) => checkClaim(show(d.quote), d.isoDate, checkedLetter)),
         ...(explanation.steps ?? []).map((st) => checkClaim(show(st.quote), '', checkedLetter)),
+        ...(explanation.documents ?? []).map((d) => checkClaim(show(d.quote), '', checkedLetter)),
       ])
     : null
+
+  // The task list: built on this device from the cloud's answer, using only dates found in the letter.
+  // Placeholders are compared with the text that was sent, then shown with the reader's own details.
+  const scam = explanation?.genuine?.verdict === 'possible_scam'
+  const tasks = explanation ? buildPlan(explanation, outgoing) : []
+  const planId = explanation ? explanation.summary.slice(0, 80) : ''
+  const done = saved && saved.title === planId ? saved.done : []
+  const openTasks = tasks.filter((t) => !done.includes(t.id))
+  const planFile = explanation && !scam ? planIcs(tasks.map((t) => ({ ...t, title: show(t.title) })), { ...explanation, deadlines: explanation.deadlines?.map((d) => ({ ...d, what: show(d.what) })) }, outgoing, show(explanation.summary), done) : null
+  function keepPlan(nextDone: string[]) {
+    const plan: SavedPlan = { title: planId, savedAt: today(), done: nextDone, tasks: tasks.map((t) => ({ id: t.id, kind: t.kind, due: t.due, title: show(t.title) })) }
+    storePlan(plan)
+    setSaved(plan)
+  }
+  const toggleTask = (id: string) => keepPlan(done.includes(id) ? done.filter((d) => d !== id) : [...done, id])
+  const remind = saved ? reminder(saved, today()) : null
 
   const reached = explanation ? 3 : entities ? 2 : 1
   const hiddenCount = entities?.filter((e) => e.enabled).length ?? 0
@@ -447,6 +491,26 @@ export default function App() {
       {error && <p className="error" role="alert">{error}</p>}
 
       <main>
+        {view === 1 && saved && remind && remind.open > 0 && (
+          <section className={`card reminder${remind.urgent ? ' urgent' : ''}`}>
+            <div className="cardhead">
+              <h2>{remind.open} {remind.open === 1 ? 'task' : 'tasks'} open from your last letter</h2>
+              <Badge source="on_device" />
+            </div>
+            {remind.nextDue && <p className="lead">The next one is {dueLabel(remind.nextDue)}.</p>}
+            <ul className="plan">
+              {saved.tasks.filter((t) => !saved.done.includes(t.id)).map((t) => (
+                <li key={t.id}>
+                  <label>
+                    <input type="checkbox" checked={false} onChange={() => { const next = { ...saved, done: [...saved.done, t.id] }; storePlan(next); setSaved(next) }} />
+                    <span>{t.title}</span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+            <p className="src">Saved in this browser only. <button type="button" className="link" onClick={() => { storePlan(null); setSaved(null) }}>Forget this list</button></p>
+          </section>
+        )}
         {view === 1 && (
           <section className="card">
             <h2>Paste your letter</h2>
@@ -608,17 +672,39 @@ export default function App() {
                 )}
               </div>
 
-              {explanation.steps?.length > 0 && (
+              {tasks.length > 0 && (
                 <>
-                  <h3>What to do next</h3>
-                  <ol className="todo">
-                    {explanation.steps.map((s, i) => (
-                      <li key={i}>
-                        {show(s.action)}
-                        <Evidence quote={show(s.quote)} letter={checkedLetter} />
+                  <div className="planhead">
+                    <h3>Your to-do list</h3>
+                    <span className="src">{tasks.length - openTasks.length} of {tasks.length} done</span>
+                  </div>
+                  <ul className="plan">
+                    {tasks.map((t) => (
+                      <li key={t.id} className={done.includes(t.id) ? 'done' : ''}>
+                        <label>
+                          <input type="checkbox" checked={done.includes(t.id)} onChange={() => toggleTask(t.id)} />
+                          <span>
+                            {t.kind === 'document' && <em className="kind">Prepare</em>}
+                            {show(t.title)}
+                            {t.note && <small>{show(t.note)}</small>}
+                            {t.due && !scam && <small className="due">{dueLabel(t.due)}</small>}
+                          </span>
+                        </label>
+                        <Evidence quote={show(t.quote)} letter={checkedLetter} />
                       </li>
                     ))}
-                  </ol>
+                  </ul>
+                  <p className="planactions">
+                    {planFile && (
+                      <button type="button" className="ghost" onClick={() => { keepPlan(done); saveIcs(planFile, 'letterwise-plan.ics') }}>
+                        Set reminders in my calendar
+                      </button>
+                    )}
+                    <span className="src">
+                      {planFile ? 'One calendar file with every deadline, the open tasks, and reminders 7, 3 and 1 days before. ' : ''}
+                      Your list is kept in this browser only and shown again when you come back.
+                    </span>
+                  </p>
                 </>
               )}
               {explanation.warnings?.length > 0 && (

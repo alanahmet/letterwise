@@ -53,7 +53,10 @@ export interface Explanation {
   terms: Array<{ term: string; meaning: string }>
   /** `isoDate` is YYYY-MM-DD when the letter gives an exact date, otherwise empty. */
   deadlines: Array<{ what: string; when: string; isoDate: string; quote: string }>
-  steps: Array<{ action: string; quote: string }>
+  /** `dueIsoDate` is the deadline this step must be done by, copied from `deadlines`, or empty. */
+  steps: Array<{ action: string; quote: string; dueIsoDate: string }>
+  /** Papers the reader has to find, fill in, copy or write before they can answer. */
+  documents: Array<{ name: string; why: string; quote: string }>
   fields: Array<{ label: string; howToFill: string }>
   warnings: string[]
   genuine: { verdict: Verdict; reasons: string[] }
@@ -72,7 +75,12 @@ const explanationSchema = Schema.object({
         properties: { what: Schema.string(), when: Schema.string(), isoDate: Schema.string(), quote: Schema.string() },
       }),
     }),
-    steps: Schema.array({ items: Schema.object({ properties: { action: Schema.string(), quote: Schema.string() } }) }),
+    steps: Schema.array({
+      items: Schema.object({ properties: { action: Schema.string(), quote: Schema.string(), dueIsoDate: Schema.string() } }),
+    }),
+    documents: Schema.array({
+      items: Schema.object({ properties: { name: Schema.string(), why: Schema.string(), quote: Schema.string() } }),
+    }),
     fields: Schema.array({ items: Schema.object({ properties: { label: Schema.string(), howToFill: Schema.string() } }) }),
     warnings: Schema.array({ items: Schema.string() }),
     lookupHelps: Schema.boolean(),
@@ -122,8 +130,13 @@ Write simply, for someone unfamiliar with this country's bureaucracy. Answer in 
   letter's language exactly as written; "meaning" explains it in ${language}, including what it implies in practice
 - deadlines: each deadline and what it is for (empty if none). "when" is the date written out in ${language};
   "isoDate" is YYYY-MM-DD if the letter states an exact date, otherwise an empty string. Today is ${new Date().toISOString().slice(0, 10)}.
-- steps: concrete next steps in order
-- For every deadline and step, "quote" must be one sentence or phrase copied word for word from the letter,
+- steps: concrete next steps in order, each one a single task the reader can tick off. "dueIsoDate" is the
+  isoDate of the deadline that step must be done by, copied exactly from deadlines, or an empty string.
+- documents: every paper the reader has to find, copy, fill in or write to answer this letter (for example a
+  rental contract, bank statements, a signed form, a written reply), one entry per paper. "name" is the paper in
+  ${language}, with the official word from the letter in brackets; "why" says in one short sentence what it is
+  for or where to get it. Empty if the letter asks for no papers. Do not repeat these as steps one by one.
+- For every deadline, step and document, "quote" must be one sentence or phrase copied word for word from the letter,
   in the letter's own language, that the claim is based on. Do not translate or shorten it. Never invent a quote.
 - fields: for a form, each field to fill in and how; refer to the reader's own data by placeholder
 - warnings: consequences of not acting, fees, or anything unusual
