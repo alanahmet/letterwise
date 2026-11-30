@@ -25,3 +25,6 @@ dist-ssr
 
 # Firebase CLI cache
 .firebase/
+
+# Local assistant and editor tooling
+.claude/
