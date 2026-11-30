@@ -4,23 +4,23 @@ Record in Chrome on desktop with the built-in model already downloaded, window a
 English. The spoken text below is about 400 words, which fits 2:50 at a calm pace.
 
 The video has one job: show that "your details stay on your device" can be checked, not just claimed. The three
-moments that prove it are the guard stopping a request (1:35), the fact count (1:10) and the panel at the end.
+moments that prove it are the hidden text you review before sending (0:50), the fact count (1:10) and the to-do
+list with reminders (1:35). The outgoing-data guard still runs in the background but has no panel on screen.
 
-Before recording: set "Explain in" to English, do one full run so the model is warm, and press "Test the guard"
-once to make sure it reports "It works".
+Before recording: set "Explain in" to English and do one full run so the model is warm.
 
 | Time | On screen | Say |
 |---|---|---|
 | 0:00–0:15 | The app, empty. Then the German Jobcenter sample loading into the box. | "You've just moved to Germany and this arrives: official German, a deadline, and your name, address, tax number and bank account. A chatbot could explain it, but it would see all of that." |
-| 0:15–0:30 | Header: "Private model ready". | "Most hybrid apps send short text to the device and long text to the cloud. Letterwise splits the work by what each step is allowed to see. Your device hides who you are, the cloud explains the letter, and your device checks the answer." |
+| 0:15–0:30 | The sample letter in the box, before pressing anything. | "Most hybrid apps send short text to the device and long text to the cloud. Letterwise splits the work by what each step is allowed to see. Your device hides who you are, the cloud explains the letter, and your device checks the answer." |
 | 0:30–0:50 | Click "Hide my details". Step 2 appears, with the placeholders marked in the outgoing text. | "Gemini Nano runs in Chrome, on this machine, and finds the personal details. This step is on-device only, with no cloud fallback, because it reads the real letter. Names, address, case number and bank account become placeholders. The deadline stays readable." |
 | 0:50–1:00 | Untick and re-tick one item; type an employer name into "Hide something else". | "Nothing has been sent yet. This is the exact text that will leave, and I can change it." |
 | 1:00–1:10 | Click "Send and explain". Step 3: the genuineness banner, the summary. | "Now the cloud model gets only the hidden version, through Firebase AI Logic. It tells me what the letter is and what they want." |
 | 1:10–1:35 | Point at the line "6 of 6 facts found in your letter, checked on this device." Open one deadline's "Date found in your letter" to show the quoted sentence. Scroll to "Your to-do list": tick one paper, then click "Set reminders in my calendar". | "The device does not take the cloud's word for it. Every deadline and step comes with the sentence it is based on. The device checks that the sentence is in my letter word for word, reads the date written there, and compares it with the date the cloud gave. Then it turns the letter into a to-do list: the papers I have to prepare, each with its due date. One click puts the deadline and reminders in my calendar, and the list is waiting when I come back." |
-| 1:35–2:05 | Scroll to "What happened to your letter". Show "Outgoing-data guard: on." and the line "Checked … before it left: none of your … hidden details in it". Click "Test the guard"; the message "It works: a test request carrying a made-up hidden detail was stopped before it left." appears. Click "Download a receipt". | "And this is the part I can prove. A second, separate check sits between the page and the network. It reads every request before it leaves and refuses any that contains a detail I chose to hide. I can test it: this request carries a made-up hidden detail, and it is stopped. The receipt lists everything that left, by size and fingerprint." |
+| 1:35–2:05 | Stay on "Your to-do list". Tick a second paper, show the due dates, click "Set reminders in my calendar". Then go back to step 1 to show the card "… tasks open from your last letter". | "A letter is not understood until it is dealt with. So I get the papers to prepare, what is due when, and reminders seven, three and one days before. Behind this, a second check in the browser reads every request before it leaves and refuses any that contains a detail I chose to hide. And when I come back, Letterwise reminds me what is still open." |
 | 2:05–2:25 | Type "I need two more weeks, my employer is late with the payslips" in another language; click "Draft a reply". Show the German reply and the translation. | "I answer in my own language. The reply comes back in formal German, with a translation so I know what I'm sending. My real name and case number are filled in on the device." |
 | 2:25–2:38 | Load "Suspicious example", hide, explain. Red banner. | "This one demands gift cards today or I'll be arrested. Letterwise flags it as a possible scam and says why." |
-| 2:38–2:50 | "What happened to your letter" with both kinds of row: "Stayed on this device" and "Sent online, with your details hidden". | "Device for what's private, cloud for what's hard, and a guard between them that you can test yourself. That's Letterwise." |
+| 2:38–2:50 | The explanation with the fact count and the to-do list in view. | "Device for what's private, cloud for what's hard, and a device that checks the answer and keeps you on time. That's Letterwise." |
 
 ## If you have time left over
 
@@ -36,7 +36,6 @@ once to make sure it reports "It works".
 - The fact count depends on the letter and the answer. If it reads "5 of 6", say the number on screen and add
   "and here it caught one I should check myself". Do not re-record to get a perfect count.
 - If a quote shows "Not found word for word", either keep it and say "and here it caught one", or re-run.
-- If the guard line says "starting" or "not running", reload the page once before recording.
 - If the model download prompt appears on camera, keep it: showing "roughly 4 GB, download or continue without" is
   a design point.
 - Cut waiting time in editing; do not speed up the voice.

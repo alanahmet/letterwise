@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import './App.css'
 import { configured, policy, policyReady } from './lib/firebase'
-import { deviceStatus, onRoutes, type DeviceStatus, type RouteEvent, type Source } from './lib/routing'
+import { deviceStatus, type DeviceStatus, type Source } from './lib/routing'
 import { addManual, detect, redact, restore, type Entity } from './lib/redact'
 import { buildPlan, daysUntil, planIcs, reminder, type SavedPlan } from './lib/plan'
 import { deadlineIcs, draftReply, explain, gist, prepareDevice, research, transcribe, type Explanation, type Reply, type Research, type Verdict } from './lib/assist'
-import { onGuard, selfTest, type GuardEvent, type GuardState } from './lib/guard'
+import { onGuard } from './lib/guard'
 import { checkClaim, tally } from './lib/verify'
 import { SAMPLES } from './sample'
 
@@ -55,45 +55,6 @@ const dueLabel = (due: string) => {
 function Badge({ source }: { source: Source | 'rules' }) {
   const label = source === 'on_device' ? 'On this device' : source === 'in_cloud' ? 'Online' : 'Basic check'
   return <span className={`badge ${source}`}>{label}</span>
-}
-
-// The activity list speaks to the reader: what happened and where, never internal task or mode names.
-const STEP_LABEL: Record<string, string> = {
-  'Read photo': 'Read your photo',
-  'Find personal data': 'Found your personal details',
-  'Quick gist': 'Wrote a short summary',
-  'Explain letter': 'Explained your letter',
-  'Research rules': 'Looked up the rules on official sites',
-  'Draft reply': 'Drafted your reply',
-}
-// Every cloud request sends only the hidden version (assist.ts blocks it otherwise).
-const WHERE_LABEL: Record<Source, string> = {
-  on_device: 'Stayed on this device',
-  in_cloud: 'Sent online, with your details hidden',
-}
-
-function duration(ms: number) {
-  const s = Math.round(ms / 1000)
-  if (s < 1) return 'Less than a second'
-  if (s < 60) return `${s} second${s === 1 ? '' : 's'}`
-  const m = Math.floor(s / 60)
-  const rest = s % 60
-  return `${m} minute${m === 1 ? '' : 's'}${rest ? ` ${rest} second${rest === 1 ? '' : 's'}` : ''}`
-}
-
-/** Oldest first. A long letter is checked in parts; back-to-back parts of one step show as one row. */
-function activity(routes: RouteEvent[]) {
-  const rows: Array<{ key: string; task: string; source: Source; ms: number; end: number }> = []
-  for (const r of [...routes].reverse()) {
-    const last = rows.at(-1)
-    if (last && last.task === r.task && last.source === r.source && r.at - r.ms - last.end < 2000) {
-      last.ms += r.ms
-      last.end = r.at
-    } else {
-      rows.push({ key: `${r.at}-${r.task}`, task: r.task, source: r.source, ms: r.ms, end: r.at })
-    }
-  }
-  return rows
 }
 
 /**
@@ -165,27 +126,6 @@ function Evidence({ quote, letter, isoDate = '' }: { quote: string; letter: stri
   )
 }
 
-const kb = (bytes: number) => (bytes < 1024 ? `${bytes} bytes` : `${(bytes / 1024).toFixed(1)} KB`)
-
-/** What the outgoing-data guard has done, in the reader's words. */
-function GuardLine({ event }: { event: GuardEvent }) {
-  if (event.type === 'blocked') {
-    return (
-      <li className="stopped">
-        {event.reason === 'not-armed'
-          ? 'Stopped a request because the guard had no list of hidden details for it.'
-          : `Stopped a request that contained ${event.found} hidden detail${event.found === 1 ? '' : 's'}. Nothing was sent.`}
-      </li>
-    )
-  }
-  return (
-    <li>
-      Checked {kb(event.bytes ?? 0)} before it left: none of your {event.checked} hidden detail{event.checked === 1 ? '' : 's'} in it
-      {event.placeholders ? `, ${event.placeholders} placeholder${event.placeholders === 1 ? '' : 's'} in their place` : ''}.
-    </li>
-  )
-}
-
 const TYPE_LABEL: Record<Entity['type'], string> = {
   NAME: 'Name', ADDRESS: 'Address', ID: 'Number', BIRTHDATE: 'Birth date', PHONE: 'Phone', EMAIL: 'Email', ACCOUNT: 'Bank', OTHER: 'Other',
 }
@@ -243,7 +183,6 @@ function Guide({ onClose }: { onClose: () => void }) {
 export default function App() {
   const [device, setDevice] = useState<DeviceStatus>('unavailable')
   const [progress, setProgress] = useState<number | null>(null)
-  const [routes, setRoutes] = useState<RouteEvent[]>([])
 
   const [letter, setLetter] = useState('')
   const [language, setLanguage] = useState(browserLanguage)
@@ -266,10 +205,6 @@ export default function App() {
   const [online, setOnline] = useState(() => navigator.onLine)
   const [view, setView] = useState(1)
   const [guide, setGuide] = useState(() => !guideSeen())
-  const [guardState, setGuardState] = useState<GuardState>('starting')
-  const [guardEvents, setGuardEvents] = useState<GuardEvent[]>([])
-  const [guardTest, setGuardTest] = useState<string | null>(null)
-  useEffect(() => onGuard((state, events) => (setGuardState(state), setGuardEvents(events))), [])
   const closeGuide = useCallback(() => {
     setGuide(false)
     try {
@@ -292,7 +227,8 @@ export default function App() {
   useEffect(() => {
     deviceStatus().then(setDevice)
     void policyReady
-    return onRoutes(setRoutes)
+    // Starts the outgoing-data guard, which checks every request before it leaves.
+    return onGuard(() => {})
   }, [])
 
   const canUseDevice = device !== 'unavailable'
@@ -395,31 +331,6 @@ export default function App() {
     setRules(null)
   }
 
-  const hiddenValues = () => (entities ?? []).filter((e) => e.enabled).map((e) => e.text)
-  const onGuardTest = async () => {
-    setGuardTest('Testing…')
-    const result = await selfTest(hiddenValues())
-    setGuardTest(
-      result === 'blocked'
-        ? 'It works: a test request carrying a made-up hidden detail was stopped before it left.'
-        : result === 'off'
-          ? 'The guard is not running in this browser, so there was nothing to test.'
-          : 'The test request was not stopped. Do not rely on the guard in this browser.',
-    )
-  }
-  const downloadReceipt = () => {
-    const receipt = {
-      about: 'Letterwise receipt: what left this device. Sizes and fingerprints only; no letter text is recorded.',
-      made: new Date().toISOString(),
-      guard: guardState,
-      requests: guardEvents,
-      steps: routes.map(({ task, source, ms, chars, at }) => ({ step: STEP_LABEL[task] ?? task, where: WHERE_LABEL[source], ms, chars, at })),
-    }
-    const url = URL.createObjectURL(new Blob([JSON.stringify(receipt, null, 2)], { type: 'application/json' }))
-    Object.assign(document.createElement('a'), { href: url, download: 'letterwise-receipt.json' }).click()
-    URL.revokeObjectURL(url)
-  }
-
   // Every deadline and step the cloud gave, checked against the letter on this device.
   const checkedLetter = showReal ? letter : outgoing
   const facts = explanation
@@ -448,13 +359,6 @@ export default function App() {
 
   const reached = explanation ? 3 : entities ? 2 : 1
   const hiddenCount = entities?.filter((e) => e.enabled).length ?? 0
-  const modeLabel = device === 'available' ? 'Private model ready' : canUseDevice ? 'Private model available' : 'Basic check only'
-  const modeHelp =
-    device === 'available'
-      ? 'The AI built into Chrome is on this device and finds your personal details without sending them anywhere.'
-      : canUseDevice
-        ? 'The AI built into Chrome can be downloaded the first time you use it.'
-        : 'This browser has no built-in AI. A basic check and your own review keep your details hidden.'
 
   return (
     <div className="page">
@@ -465,8 +369,7 @@ export default function App() {
         </div>
         <div className="pills">
           <button type="button" className="pill help" onClick={() => setGuide(true)}>How it works</button>
-          <span className={`pill ${canUseDevice ? 'ok' : ''}`} title={modeHelp}>{modeLabel}</span>
-          <span className={`pill net ${online ? 'ok' : 'offline'}`}>{online ? 'Connected' : 'No internet'}</span>
+          {!online && <span className="pill net offline">No internet</span>}
         </div>
       </header>
 
@@ -514,7 +417,6 @@ export default function App() {
         {view === 1 && (
           <section className="card">
             <h2>Paste your letter</h2>
-            <p className="lead">Any language. Nothing is sent anywhere until you have checked it.</p>
             <textarea
               value={letter}
               onChange={(e) => reset(e.target.value)}
@@ -569,8 +471,7 @@ export default function App() {
           <section className="card">
             <h2>Check what will be sent <Badge source={detectedBy} /></h2>
             <p className="lead">
-              {hiddenCount} personal detail{hiddenCount === 1 ? '' : 's'} hidden. Nothing has left this device yet. This is
-              exactly what will be sent online to explain your letter.
+              {hiddenCount} personal detail{hiddenCount === 1 ? '' : 's'} hidden. Nothing has left this device yet.
             </p>
             {gistText && <p className="gist"><Badge source="on_device" /> {gistText}</p>}
             <pre className="sheet"><Marked text={outgoing} /></pre>
@@ -835,44 +736,8 @@ export default function App() {
         )}
       </main>
 
-      <section className="trail" aria-labelledby="trail-title">
-        <h3 id="trail-title">What happened to your letter</h3>
-        <p className="trail-note">Where each step happened. The words of your letter are never recorded here.</p>
-        {routes.length === 0 ? (
-          <p className="empty">Your letter has not been sent anywhere yet.</p>
-        ) : (
-          <ol>
-            {activity(routes).map((s) => (
-              <li key={s.key}>
-                <span className="what">{STEP_LABEL[s.task] ?? s.task}</span>
-                <span className={`where ${s.source}`}>{WHERE_LABEL[s.source]}</span>
-                <span className="took">{duration(s.ms)}</span>
-              </li>
-            ))}
-          </ol>
-        )}
-        <div className="guard">
-          <p>
-            <strong>Outgoing-data guard: {guardState === 'on' ? 'on' : guardState === 'off' ? 'not running' : 'starting'}.</strong>{' '}
-            {guardState === 'off'
-              ? 'This browser did not start it. The page’s own check still stops a hidden detail from being sent.'
-              : 'A second, separate check in your browser reads every request before it leaves and stops any that contains a detail you chose to hide.'}
-          </p>
-          {guardEvents.length > 0 && <ul>{guardEvents.slice(0, 4).map((e) => <GuardLine key={`${e.at}-${e.type}-${e.sha256 ?? ''}`} event={e} />)}</ul>}
-          <p className="guard-actions">
-            <button type="button" className="link" onClick={onGuardTest}>Test the guard</button>
-            {(guardEvents.length > 0 || routes.length > 0) && <button type="button" className="link" onClick={downloadReceipt}>Download a receipt</button>}
-            {guardTest && <span role="status">{guardTest}</span>}
-          </p>
-        </div>
-      </section>
-
       {guide && <Guide onClose={closeGuide} />}
 
-      <footer>
-        Letterwise explains letters. It does not fill in or submit forms for you and it is not legal advice. For decisions
-        that matter, check with the sender or a qualified adviser.
-      </footer>
     </div>
   )
 }
