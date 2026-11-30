@@ -4,7 +4,7 @@
 
 Official letters in a language you are still learning, explained in yours, without choosing between a private tool and a capable one.
 
-**Live demo:** https://letterwise-85931.web.app (Chrome on desktop for the on-device steps)
+**Live demo:** https://letterwise.web.app (Chrome on desktop for the on-device steps)
 
 Built for [#BuildHybridAI 2026](https://firebasehybridaihackathon.devpost.com/) (Web / Chrome) with the
 **Firebase AI Logic hybrid inference SDK**.

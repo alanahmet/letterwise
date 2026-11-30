@@ -165,7 +165,7 @@ Authentication, Cloud Firestore, Firebase Hosting, React, TypeScript, Vite.
 
 ## Links
 
-- Live demo: https://letterwise-85931.web.app
+- Live demo: https://letterwise.web.app
 - Source code (Apache 2.0): https://github.com/alanahmet/letterwise
 - Video: https://youtu.be/SYx-o6RmXKI
 
