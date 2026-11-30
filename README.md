@@ -31,16 +31,17 @@ they do, and the cloud never learns who they are.
    The sender's own address is recognised and left visible, since it is not private and helps the explanation.
 3. **Explain** — a cloud Gemini model explains the redacted letter in your language (17 to choose from, right-to-left
    included): what it is, what is wanted, deadlines, next steps and warnings. It also lists the official words worth
-   knowing ("Mitwirkungspflicht", "bezwaar") with what they mean in practice, and each exact deadline can be added
-   to your calendar with a reminder three days before.
-4. **Write back** — say what you want in your own language. Letterwise drafts the reply in the letter's language,
+   knowing ("Mitwirkungspflicht", "bezwaar") with what they mean in practice.
+4. **Plan** — the letter becomes a to-do list: the papers you have to prepare and the steps to take, each with its
+   due date. A date is used only if the device found it written in the letter. One click downloads a calendar file
+   with reminders 7, 3 and 1 days before, and the list is kept in the browser and shown again when you come back.
+5. **Write back** — say what you want in your own language. Letterwise drafts the reply in the letter's language,
    in the expected formal style, and shows you a translation so you know what you are sending.
-5. **Restore** — placeholders are swapped back to your real details locally, so the explanation and the reply
+6. **Restore** — placeholders are swapped back to your real details locally, so the explanation and the reply
    read naturally without the cloud ever seeing them.
 
-A "What happened to your letter" panel lists each step in plain words, where it ran ("Stayed on this device" or
-"Sent online, with your details hidden") and how long it took. Hiding details and the
-gist keep working with the network off; the app says which step needs a connection.
+Each step is labelled with where it ran ("On this device" or "Online"). Hiding details and the gist keep working
+with the network off; the app says which step needs a connection.
 
 Three things are there to earn trust, because people are right to be wary of AI for paperwork that matters:
 
@@ -94,9 +95,8 @@ Three things back the claim that personal details stay on the device.
 reads every request that carries a body. If a request contains a detail the reader chose to hide, it is refused
 before it leaves. This check is separate from the page's own check in `src/lib/assist.ts`, so a bug in the page
 cannot send a hidden detail on its own. The hidden details are held in memory only. A request to the AI endpoint
-that arrives when the guard has no list is refused: it fails closed. "Test the guard" in the app sends a made-up
-value and shows that it is stopped, and "Download a receipt" gives the size and SHA-256 fingerprint of each
-request that left.
+that arrives when the guard has no list is refused: it fails closed. The guard runs in the
+background and has no panel of its own; its behaviour is covered by `tests/guard.test.ts`.
 
 **2. A fact check on the device.** For every deadline and step the cloud returns, the device checks that the quoted
 sentence is in the letter word for word, reads the date written in that sentence, and compares it with the date the
@@ -106,7 +106,7 @@ calendar link is withheld. The explanation carries a count such as "6 of 6 facts
 **3. Tests and a benchmark.** No extra tooling is needed; both use Node's built-in test runner.
 
 ```bash
-npm test        # 20 tests: guard matching, date and quote checks, redaction rules
+npm test        # 24 tests: guard matching, date and quote checks, redaction rules, task list and reminders
 npm run bench   # redaction measured on invented letters in six languages
 ```
 
@@ -155,8 +155,21 @@ Set `VITE_APPCHECK_SITE_KEY` to a reCAPTCHA Enterprise (Google Cloud Fraud Defen
 The local App Check debug token is used only by the dev server. `vite.config.ts` fails any build whose output would
 contain it, so it cannot be deployed by accident.
 
-## Submission material
+## Project layout
 
+| Path | What it holds |
+|---|---|
+| `src/lib/redact.ts`, `src/lib/rules.ts` | Finding and hiding personal details on the device |
+| `src/lib/assist.ts`, `src/lib/routing.ts` | The model calls and the inference mode of each task |
+| `src/lib/verify.ts` | The on-device check of quotes and dates |
+| `src/lib/plan.ts` | The to-do list, due dates and calendar reminders |
+| `src/lib/guard.ts`, `public/guard-sw.js` | The outgoing-data guard |
+| `tests/`, `bench/` | Tests and the redaction benchmark |
+| `docs/adr/` | Architecture decision records |
+
+## Documentation
+
+- [Architecture decision records](docs/adr/README.md)
 - [Devpost text](docs/DEVPOST.md)
 - [Demo video script](docs/DEMO_SCRIPT.md)
 

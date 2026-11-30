@@ -13,10 +13,9 @@ and a capable one.
 
 ## Inspiration
 
-When you move to a new country, the letterbox becomes a source of dread. A letter from the Jobcenter, the
-Belastingdienst or the CAF arrives in official German, Dutch or French, with a deadline. Everyday language skills
-are not enough to tell a routine request from a serious one, or a real letter from a scam, and a word-for-word
-translation does not say what to do next.
+Many of my relatives moved from Türkiye to Germany in the 2000s, and I built Letterwise in the light of what they
+went through. For them the letterbox was a source of dread. A letter from a German office arrived in official
+language, with a deadline, and a word-for-word translation did not say what to do next.
 
 The obvious fix is to paste the letter into a chatbot. But these letters carry exactly what a newcomer can least
 afford to leak: full name, home address, tax and case numbers, date of birth, bank details, residence status.
@@ -42,15 +41,12 @@ Letterwise refuses that trade-off by splitting the work: each step runs where it
 4. **Trust, but verify.** Every deadline and step shows the sentence of the letter it rests on. That quote is checked
    against the letter on the device; a quote that is not literally there is flagged. A "does this look genuine?"
    check points out scam patterns such as gift-card payments or threats of immediate arrest.
-5. **Act.** Each deadline can be added to your calendar with a reminder three days before. Say what you want in your
-   own language and Letterwise drafts the reply in the letter's language, with a translation so you know what you
-   are sending.
+5. **Plan and act.** The letter becomes a to-do list: the papers to prepare and the steps to take, each with a due
+   date the device found in the letter. One click downloads a calendar file with reminders 7, 3 and 1 days before,
+   and the list is shown again when you come back. Say what you want in your own language and Letterwise drafts the
+   reply in the letter's language, with a translation so you know what you are sending.
 6. **Restore.** Placeholders are swapped back to your real details locally, so everything reads naturally without
    the cloud ever seeing them.
-
-A panel called "What happened to your letter" lists every step in plain words, where it ran ("Stayed on this
-device" or "Sent online, with your details hidden") and how long it took, so the privacy boundary is something the
-reader can see, not a promise in the small print.
 
 ## How we built it: hybrid inference with a reason for every route
 
@@ -83,13 +79,12 @@ Other Firebase products:
 
 - **An outgoing-data guard.** A service worker reads every request before it leaves the browser and refuses any
   that contains a detail the reader chose to hide. It is separate from the page's own check, holds the details in
-  memory only, and fails closed: a request to the AI endpoint with no list of hidden details is refused. The app
-  has a "Test the guard" button that tries to send a made-up hidden value and shows it being stopped, and a
-  downloadable receipt with the size and SHA-256 fingerprint of everything that left.
+  memory only, and fails closed: a request to the AI endpoint with no list of hidden details is refused. It runs in
+  the background and is covered by the tests in the repository.
 - **A fact check on the device.** The device checks that each quoted sentence is in the letter word for word, reads
   the date in that sentence in six languages, and compares it with the date the cloud gave. A changed date is
   flagged and its calendar link withheld. The explanation shows a count such as "6 of 6 facts found in your letter".
-- **Tests and a benchmark in the repository.** `npm test` runs 20 tests with Node's built-in runner. `npm run bench`
+- **Tests and a benchmark in the repository.** `npm test` runs 24 tests with Node's built-in runner. `npm run bench`
   measures the rules-only redaction on invented letters in six languages. On 72 development letters it hides
   452 of 452 private details. On 24 held-out letters, never used to adjust the rules, it hides 109 of 136 (80.1%):
   every number, date of birth, phone, email and bank account, but only 44% of names and 71% of addresses. We report
@@ -115,8 +110,7 @@ cloud model: capable, but the model sees the reader's name, address and numbers.
 scam and drafting a reply are common to both groups. What Letterwise adds is the split between them:
 
 1. **The work is divided by what each step may see.** Steps that read the raw letter run only on the device, with no
-   cloud fallback. The cloud model gets an anonymised copy that the reader has seen and approved. "What happened to
-   your letter" shows that split step by step.
+   cloud fallback. The cloud model gets an anonymised copy that the reader has seen and approved.
 2. **The device checks the cloud.** Every deadline and step comes back with a quote, and the device checks that quote
    against the original letter. Elsewhere, checking the facts is left to the reader, who by definition struggles to
    read the letter.
@@ -173,7 +167,7 @@ Authentication, Cloud Firestore, Firebase Hosting, React, TypeScript, Vite.
 
 - Live demo: https://letterwise-85931.web.app
 - Source code (Apache 2.0): https://github.com/alanahmet/letterwise
-- Video: `<YouTube URL>`
+- Video: https://youtu.be/SYx-o6RmXKI
 
 ## Testing instructions for judges
 
@@ -182,9 +176,8 @@ Authentication, Cloud Firestore, Firebase Hosting, React, TypeScript, Vite.
 2. Click the "German: Jobcenter" sample link, pick a language under "Explain it in", then press
    "Hide my details". If the model is not downloaded yet, the app asks first; "Continue without it" runs the rules only.
 3. Review the outgoing text, then press "Send and explain".
-4. Try "Add to calendar" on a deadline and "Draft a reply".
-5. Scroll to "What happened to your letter" at the bottom to see which steps stayed on the device and which were
-   sent online.
-6. Load "Suspicious example" to see the scam check.
-7. Scroll to "What happened to your letter" and press "Test the guard": a request carrying a made-up hidden detail
-   is stopped before it leaves. "Download a receipt" lists what was sent, by size and fingerprint.
+4. Look at the line "… facts found in your letter" and open "Date found in your letter" under the deadline.
+5. Under "Your to-do list", tick a task and press "Set reminders in my calendar". Go back to step 1 to see the
+   open tasks from your last letter.
+6. Type a request and press "Draft a reply".
+7. Load "Suspicious example" to see the scam check.
